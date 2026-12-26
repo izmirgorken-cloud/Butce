@@ -182,6 +182,7 @@ document.addEventListener('input',carInput);
 document.addEventListener('change',e=>{carInput(e);if(e.target.id==='carSel'){car.id=e.target.value;render()}});
 // ---- Analiz ----
 let period='ay';
+const COLORS=['#2a78d6','#1baf7a','#eda100','#e34948','#4a3aa7','#008300','#e87ba4','#eb6834','#00a3b4','#8c564b','#b5bd00','#c233c2','#0b3d91','#7fbf7f','#ff9896','#5d6d7e'];
 const AY=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
 const byCat=a=>{const o={};a.forEach(t=>o[t.cat]=(o[t.cat]||0)+Math.round(t.amount*100));return o};
 const desc=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
@@ -190,18 +191,17 @@ const short=c=>c?nf(Math.round(c/100)):'–';
 const pct=(v,t)=>'%'+nf(v/t*100,1);
 function pie(parts,total,label){let a=-Math.PI/2;const pt=x=>(100+96*Math.cos(x)).toFixed(2)+' '+(100+96*Math.sin(x)).toFixed(2);
  const g=parts.map(([name,v,k])=>{const tip=`<title>${esc(name)}: ${money(v)} (${pct(v,total)})</title>`;
-  if(v===total)return `<circle cx="100" cy="100" r="96" style="fill:var(--s${k})">${tip}</circle>`;
-  const b=a+v/total*2*Math.PI,d=`M100 100L${pt(a)}A96 96 0 ${b-a>Math.PI?1:0} 1 ${pt(b)}Z`;a=b;return `<path d="${d}" style="fill:var(--s${k});stroke:var(--card);stroke-width:2">${tip}</path>`}).join('');
+  if(v===total)return `<circle cx="100" cy="100" r="96" style="fill:${k}">${tip}</circle>`;
+  const b=a+v/total*2*Math.PI,d=`M100 100L${pt(a)}A96 96 0 ${b-a>Math.PI?1:0} 1 ${pt(b)}Z`;a=b;return `<path d="${d}" style="fill:${k};stroke:var(--card);stroke-width:2">${tip}</path>`}).join('');
  return `<svg class="pie" viewBox="0 0 200 200" role="img" aria-label="${label} dağılımı">${g}</svg>`}
 function block(type,title,cur,yearTx){
- // Renkler yıllık sıralamaya göre; ay değişse de kategori aynı renkte kalır
- const top=desc(byCat(yearTx.filter(t=>t.type===type))).slice(0,6).map(x=>x[0]);
- const col=c=>top.indexOf(c)+1;
+ // Her kategorinin kendi rengi var; yıllık sıraya göre verildiği için ay değişse de aynı kalır
+ const order=desc(byCat(yearTx.filter(t=>t.type===type))).map(x=>x[0]);
+ const col=c=>{const k=order.indexOf(c);return COLORS[k]||`hsl(${Math.round(k*137.5)%360} 55% 52%)`};
  const rows=desc(byCat(cur.filter(t=>t.type===type))),total=rows.reduce((s,r)=>s+r[1],0);
  if(!total)return `<h2>${title}</h2>`+list([],'Kayıt yok.');
- const parts=rows.filter(r=>col(r[0])).map(r=>[r[0],r[1],col(r[0])]),other=rows.filter(r=>!col(r[0])).reduce((s,r)=>s+r[1],0);
- if(other)parts.push(['Diğer kategoriler',other,0]);
- return `<h2>${title}</h2><div class="card">${pie(parts,total,title)}${other?'<small><span class="dot" style="background:var(--s0)"></span>Gri dilim: kalan kategoriler</small>':''}<table><thead><tr><th>Kategori</th><th>Tutar</th><th>Pay</th></tr></thead><tbody>${rows.map(([c,v])=>`<tr><td><span class="dot" style="background:var(--s${col(c)})"></span>${esc(c)}</td><td>${money(v)}</td><td>${pct(v,total)}</td></tr>`).join('')}<tr class="tot"><td>Toplam</td><td>${money(total)}</td><td></td></tr></tbody></table></div>`}
+ const parts=rows.map(r=>[r[0],r[1],col(r[0])]);
+ return `<h2>${title}</h2><div class="card">${pie(parts,total,title)}<table><thead><tr><th>Kategori</th><th>Tutar</th><th>Pay</th></tr></thead><tbody>${rows.map(([c,v])=>`<tr><td><span class="dot" style="background:${col(c)}"></span>${esc(c)}</td><td>${money(v)}</td><td>${pct(v,total)}</td></tr>`).join('')}<tr class="tot"><td>Toplam</td><td>${money(total)}</td><td></td></tr></tbody></table></div>`}
 function matrix(type,title,yearTx){
  const a=yearTx.filter(t=>t.type===type);if(!a.length)return '';
  const cell={};a.forEach(t=>{const r=cell[t.cat]||(cell[t.cat]=Array(12).fill(0));r[+t.date.slice(5,7)-1]+=Math.round(t.amount*100)});
