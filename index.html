@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Bütçe">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
-:root{--bg:#f2f2f7;--card:#fff;--ink:#111;--mut:#6b6b72;--line:#e3e3e8;--acc:#0a6cff;--in:#14803c;--out:#c8321f}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f4f4f5;--mut:#9a9aa2;--line:#333337;--acc:#4c9aff;--in:#4cd07d;--out:#ff6b5a}}
+:root{--s1:#2a78d6;--s2:#1baf7a;--s3:#eda100;--s4:#008300;--s5:#4a3aa7;--s6:#e34948;--s0:#9a9aa2;--bg:#f2f2f7;--card:#fff;--ink:#111;--mut:#6b6b72;--line:#e3e3e8;--acc:#0a6cff;--in:#14803c;--out:#c8321f}
+@media (prefers-color-scheme:dark){:root{--s1:#3987e5;--s2:#199e70;--s3:#c98500;--s4:#008300;--s5:#9085e9;--s6:#e66767;--s0:#6b6b72;--bg:#000;--card:#1c1c1e;--ink:#f4f4f5;--mut:#9a9aa2;--line:#333337;--acc:#4c9aff;--in:#4cd07d;--out:#ff6b5a}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 main,header{max-width:560px;margin:0 auto;padding:0 14px}
@@ -44,6 +44,15 @@ nav button.sel{color:var(--acc);font-weight:600}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;font-size:14px;display:none;width:max-content;max-width:90%}
 .chk{display:flex;align-items:center;gap:10px;min-height:42px}.chk input{width:22px;height:22px;flex:none;-webkit-appearance:auto;appearance:auto}
 #warn{background:var(--out);color:#fff;border-radius:10px;padding:10px;margin-bottom:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pie{display:block;width:200px;max-width:100%;margin:12px auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.scroll{overflow-x:auto;padding:4px 10px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card);white-space:normal;max-width:120px}
+tbody tr:last-child td{border:0}
+.tot td{font-weight:700}
 </style>
 </head>
 <body>
@@ -171,9 +180,47 @@ function carAct(a,b){const id=b.dataset.id,v=curCar();
 function carInput(e){const t=e.target;if(t.dataset.car)car.d[t.dataset.car]=t.type==='checkbox'?t.checked:t.value}
 document.addEventListener('input',carInput);
 document.addEventListener('change',e=>{carInput(e);if(e.target.id==='carSel'){car.id=e.target.value;render()}});
+// ---- Analiz ----
+let period='ay';
+const AY=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const byCat=a=>{const o={};a.forEach(t=>o[t.cat]=(o[t.cat]||0)+Math.round(t.amount*100));return o};
+const desc=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
+const money=c=>tl(c/100);
+const short=c=>c?nf(Math.round(c/100)):'–';
+const pct=(v,t)=>'%'+nf(v/t*100,1);
+function pie(parts,total,label){let a=-Math.PI/2;const pt=x=>(100+96*Math.cos(x)).toFixed(2)+' '+(100+96*Math.sin(x)).toFixed(2);
+ const g=parts.map(([name,v,k])=>{const tip=`<title>${esc(name)}: ${money(v)} (${pct(v,total)})</title>`;
+  if(v===total)return `<circle cx="100" cy="100" r="96" style="fill:var(--s${k})">${tip}</circle>`;
+  const b=a+v/total*2*Math.PI,d=`M100 100L${pt(a)}A96 96 0 ${b-a>Math.PI?1:0} 1 ${pt(b)}Z`;a=b;return `<path d="${d}" style="fill:var(--s${k});stroke:var(--card);stroke-width:2">${tip}</path>`}).join('');
+ return `<svg class="pie" viewBox="0 0 200 200" role="img" aria-label="${label} dağılımı">${g}</svg>`}
+function block(type,title,cur,yearTx){
+ // Renkler yıllık sıralamaya göre; ay değişse de kategori aynı renkte kalır
+ const top=desc(byCat(yearTx.filter(t=>t.type===type))).slice(0,6).map(x=>x[0]);
+ const col=c=>top.indexOf(c)+1;
+ const rows=desc(byCat(cur.filter(t=>t.type===type))),total=rows.reduce((s,r)=>s+r[1],0);
+ if(!total)return `<h2>${title}</h2>`+list([],'Kayıt yok.');
+ const parts=rows.filter(r=>col(r[0])).map(r=>[r[0],r[1],col(r[0])]),other=rows.filter(r=>!col(r[0])).reduce((s,r)=>s+r[1],0);
+ if(other)parts.push(['Diğer kategoriler',other,0]);
+ return `<h2>${title}</h2><div class="card">${pie(parts,total,title)}${other?'<small><span class="dot" style="background:var(--s0)"></span>Gri dilim: kalan kategoriler</small>':''}<table><thead><tr><th>Kategori</th><th>Tutar</th><th>Pay</th></tr></thead><tbody>${rows.map(([c,v])=>`<tr><td><span class="dot" style="background:var(--s${col(c)})"></span>${esc(c)}</td><td>${money(v)}</td><td>${pct(v,total)}</td></tr>`).join('')}<tr class="tot"><td>Toplam</td><td>${money(total)}</td><td></td></tr></tbody></table></div>`}
+function matrix(type,title,yearTx){
+ const a=yearTx.filter(t=>t.type===type);if(!a.length)return '';
+ const cell={};a.forEach(t=>{const r=cell[t.cat]||(cell[t.cat]=Array(12).fill(0));r[+t.date.slice(5,7)-1]+=Math.round(t.amount*100)});
+ const add=r=>r.reduce((s,v)=>s+v,0),rows=Object.entries(cell).sort((x,y)=>add(y[1])-add(x[1]));
+ const tot=AY.map((_,i)=>rows.reduce((s,r)=>s+r[1][i],0));
+ const tr=(name,r,cls='')=>`<tr class="${cls}"><td>${esc(name)}</td>${r.map(v=>`<td>${short(v)}</td>`).join('')}<td><b>${short(add(r))}</b></td></tr>`;
+ return `<h2>${title} (₺, yana kaydırın)</h2><div class="card scroll"><table><thead><tr><th>Kategori</th>${AY.map(m=>`<th>${m}</th>`).join('')}<th>Toplam</th></tr></thead><tbody>${rows.map(([c,r])=>tr(c,r)).join('')}${tr('Toplam',tot,'tot')}</tbody></table></div>`}
+views.analiz=()=>{const y=month.slice(0,4),yearTx=db.tx.filter(t=>t.date.startsWith(y)),cur=period==='ay'?monthTx():yearTx;
+ const i=sum(cur,'in'),o=sum(cur,'out');
+ let h=`<div class="seg"><button data-act="period" data-v="ay" class="${period==='ay'?'on':''}">Aylık</button><button data-act="period" data-v="yil" class="${period==='yil'?'on':''}">Yıllık (${y})</button></div>
+ <div class="card hero" style="margin-top:10px"><small>${period==='ay'?'Seçili ayda kalan':y+' yılında kalan'}</small><div class="big ${i-o<0?'out':''}">${tl(i-o)}</div><div class="two"><div><small>Gelir</small><br><span class="in">${tl(i)}</span></div><div><small>Gider</small><br><span class="out">${tl(o)}</span></div></div></div>`
+  +block('out','Giderler',cur,yearTx)+block('in','Gelirler',cur,yearTx);
+ if(period==='yil'){const rows=AY.map((m,k)=>{const a=yearTx.filter(t=>+t.date.slice(5,7)===k+1);return a.length?[m,sum(a,'in'),sum(a,'out')]:null}).filter(Boolean);
+  if(rows.length)h+=`<h2>Ay ay özet</h2><div class="card scroll"><table><thead><tr><th>Ay</th><th>Gelir</th><th>Gider</th><th>Kalan</th></tr></thead><tbody>${rows.map(([m,a,b])=>`<tr><td>${m}</td><td>${nf(a)}</td><td>${nf(b)}</td><td class="${a<b?'out':''}">${nf(a-b)}</td></tr>`).join('')}</tbody></table></div>`;
+  h+=matrix('out','Kategorilere göre aylık gider',yearTx)+matrix('in','Kategorilere göre aylık gelir',yearTx)}
+ return h};
 function txList(){const q=query.toLocaleLowerCase('tr');return list(monthTx().filter(t=>(t.cat+' '+t.note).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.date.localeCompare(a.date)).map(txRow),'Kayıt bulunamadı.')}
 function render(){$('#month').textContent=new Date(month+'-15T12:00').toLocaleDateString('tr-TR',{month:'long',year:'numeric'});$('#view').innerHTML=views[tab]();
- $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('')}
+ $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['analiz','◕','Analiz'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('')}
 function move(n){const[y,m]=month.split('-').map(Number),d=new Date(y,m-1+n,1);month=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
 $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
 // İki kez dokunarak onay
@@ -185,7 +232,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data
  if(b.dataset.tab){tab=b.dataset.tab;draft=blank();car.form=null;render();scrollTo(0,0);return}
  const a=b.dataset.act,id=b.dataset.id;
  if(carAct(a,b))return;
- if(a==='type'){draft.type=b.dataset.v;draft.cat=db.cats[draft.type][0];render()}
+ if(a==='period'){period=b.dataset.v;render()}
+ else if(a==='type'){draft.type=b.dataset.v;draft.cat=db.cats[draft.type][0];render()}
  else if(a==='save'){const amount=num(draft.amount);if(!amount)return toast('Geçerli bir tutar girin');if(!draft.date)return toast('Tarih seçin');
   const old=db.tx.find(t=>t.id===draft.id),t={...old,...draft,id:draft.id||uid(),amount};
   if(old)db.tx[db.tx.indexOf(old)]=t;else db.tx.push(t);save();month=t.date.slice(0,7);draft=blank();tab='ozet';render();toast('Kaydedildi')}
