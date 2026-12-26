@@ -92,8 +92,8 @@ body{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 .row>div:last-child .usd,td .usd,.two>div .usd,.hero .big .usd{display:block;margin-left:0}
 .row>div:last-child:not(.grow){text-align:right}
 .hero .big .usd{font-size:17px;opacity:.85}
-.carpic{position:absolute;right:12px;top:14px;width:132px;height:84px;object-fit:cover;border-radius:16px;border:2px solid rgba(255,255,255,.55);box-shadow:0 8px 18px rgba(0,0,0,.28);z-index:1}
-.hero.haspic small:first-child,.hero.haspic>.big{display:block;max-width:calc(100% - 140px)}
+.carpic{position:absolute;right:10px;top:16px;width:150px;height:75px;z-index:1;pointer-events:none}
+.hero.haspic>small:first-child,.hero.haspic>.big{display:block;max-width:calc(100% - 155px)}
 .hero.haspic>.big{font-size:clamp(22px,7vw,34px);overflow-wrap:anywhere;min-height:54px}
 </style>
 </head>
@@ -337,17 +337,21 @@ async function loadUsd(){if(document.hidden)return;
  let u;try{u=JSON.parse(localStorage.getItem(USD_KEY))}catch(x){}
  if(u)showUsd(u,true);else $('#usd').textContent='Dolar kuru alınamadı'}
 loadUsd();setInterval(loadUsd,60000);document.addEventListener('visibilitychange',loadUsd);
-// ---- Araç görseli: kendi fotoğrafınız, yoksa Vikipedi'de marka/modele göre ----
-const picOf=v=>v&&(v.photo||(v.img&&v.imgQ===imgQuery(v)?v.img:''));
-const imgQuery=v=>{const n=String(v.name||'').trim();return !n||n.toLocaleLowerCase('tr')==='arabam'?'':n};
-const imgTried=new Set();
-async function findPic(v){const q=imgQuery(v);if(!q||v.photo||v.imgQ===q||imgTried.has(q))return;imgTried.add(q);
- for(const lang of ['en','tr']){try{const r=await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&gsrsearch=${encodeURIComponent(q)}&prop=pageimages|info&inprop=url&piprop=thumbnail&pithumbsize=480`);
-  const pages=Object.values((await r.json()).query.pages).sort((a,b)=>a.index-b.index),hit=pages.find(x=>x.thumbnail&&x.title.toLocaleLowerCase('en').includes(q.toLocaleLowerCase('en').split(/\s+/)[0]));
-  if(hit){const cur=db.vehicles.find(x=>x.id===v.id);if(!cur)return;cur.img=hit.thumbnail.source;cur.imgPage=hit.fullurl;cur.imgQ=q;save();if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render();return}}catch(e){}}}
-function decorate(){if(tab!=='ozet'&&tab!=='arac'||car.form||catView)return;const v=curCar(),hero=$('#view .hero');if(!v||!hero)return;findPic(v);const src=picOf(v);
- if(src){const i=new Image();i.className='carpic';i.alt=v.name||'Araç';i.onerror=()=>{i.remove();hero.classList.remove('haspic')};i.src=src;hero.classList.add('haspic');hero.append(i)}
- if(tab==='arac')hero.insertAdjacentHTML('afterend',!imgQuery(v)?'<div class="form"><button class="pri" data-act="editVehicle">Marka / model gir (araç görseli için)</button></div>':(picOf(v)&&String(v.imgPage).startsWith('https://')?`<small>Temsili görsel: <a href="${esc(v.imgPage)}" target="_blank" rel="noopener">Vikipedi, kaynak ve lisans</a></small>`:''))}
+// ---- Araç çizimi: seçilen kasa tipi ve renkte, arka plansız ----
+const CAR_COLORS={'Beyaz':'#f5f6fa','Siyah':'#16181f','Gri':'#7d828c','Gümüş':'#c3c8d1','Kırmızı':'#d62839','Mavi':'#1e6fe0','Lacivert':'#1b2a5e','Yeşil':'#1f8a5b','Sarı':'#f2c200','Turuncu':'#f26b1d','Kahverengi':'#7a4b2b','Bej':'#d8c3a0'};
+const CAR_BODY={
+ 'Hatchback':{b:'M10 70Q8 52 20 48L40 44L68 22Q74 18 86 18L142 18Q158 19 168 34L182 46Q192 50 192 62L190 70Q190 76 182 76L18 76Q10 76 10 70Z',w:'M52 44L74 26Q77 24 84 24L106 24L106 44ZM113 24L141 24Q151 25 158 34L165 44L113 44Z'},
+ 'Sedan':{b:'M6 68Q5 54 18 50L48 45L76 25Q82 21 92 21L126 21Q138 22 150 34L162 45L186 49Q196 52 195 64L193 70Q192 76 184 76L16 76Q7 76 6 68Z',w:'M58 45L81 28Q84 27 91 27L103 27L103 45ZM110 27L125 27Q134 28 141 35L151 45L110 45Z'},
+ 'SUV':{b:'M9 70L10 46Q12 42 22 40L42 38L62 14Q66 10 76 10L160 10Q170 11 175 20L188 42Q193 46 192 56L191 70Q190 77 182 77L18 77Q9 77 9 70Z',w:'M54 38L69 18Q71 16 77 16L106 16L106 38ZM113 16L156 16Q164 17 168 24L177 38L113 38Z'}};
+function carSvg(v){const k=CAR_BODY[v.body]||CAR_BODY.Hatchback,c=CAR_COLORS[v.color]||CAR_COLORS['Beyaz'];
+ const wheel=x=>`<circle cx="${x}" cy="75" r="17" fill="#14151b"/><circle cx="${x}" cy="75" r="9" fill="#cfd3dc"/><circle cx="${x}" cy="75" r="3" fill="#555a66"/>`;
+ return `<svg class="carpic" viewBox="0 0 200 100" role="img" aria-label="${esc((v.color||'Beyaz')+' '+(v.body||'Hatchback'))} araç çizimi"><ellipse cx="100" cy="92" rx="92" ry="5" fill="#000" opacity=".22"/><path d="${k.b}" fill="${c}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/><path d="${k.w}" fill="#b9d9f7"/><path d="M14 60H190" stroke="#000" stroke-opacity=".18" stroke-width="2"/><rect x="11" y="52" width="10" height="6" rx="3" fill="#ffe58a"/><rect x="182" y="52" width="9" height="7" rx="3" fill="#ff5a5f"/>${wheel(50)}${wheel(152)}</svg>`}
+const carSelect=(k,label,keys,def)=>`<label><small>${label}</small><select data-car="${k}">${opts(keys,car.d[k]||def)}</select></label>`;
+const vehicleForm=forms.vehicle;
+forms.vehicle=()=>{if(!car.d.color)car.d.color='Beyaz';if(!car.d.body)car.d.body='Hatchback';
+ const h=vehicleForm(),at=h.indexOf('<button class="pri" data-act="carSave">');
+ return h.slice(0,at)+`<div class="two">${carSelect('color','Renk',Object.keys(CAR_COLORS),'Beyaz')}${carSelect('body','Kasa tipi',Object.keys(CAR_BODY),'Hatchback')}</div>`+h.slice(at)};
+function decorate(){if(tab!=='arac'||car.form)return;const v=curCar(),hero=$('#view .hero');if(!v||!hero)return;hero.classList.add('haspic');hero.insertAdjacentHTML('beforeend',carSvg(v))}
 function txList(){const q=query.toLocaleLowerCase('tr');return list(monthTx().filter(t=>(t.cat+' '+t.note).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.date.localeCompare(a.date)).map(txRow),'Kayıt bulunamadı.')}
 function render(){header();$('#view').innerHTML=views[tab]();
  $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['analiz','◕','Analiz'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('');decorate()}
