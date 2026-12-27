@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Ev Bütçesi</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -55,7 +57,7 @@ tbody tr:last-child td{border:0}
 .tot td{font-weight:700}
 header{gap:8px}
 /* Modern görünüm */
-:root{--bg:#f3f4fb;--card:#fff;--ink:#14162b;--mut:#6c7090;--line:#e8e9f4;--acc:#5b4bff;--grad:linear-gradient(135deg,#4f46e5 0%,#7c3aed 55%,#c026d3 100%);--shadow:0 8px 24px rgba(48,40,130,.09)}
+:root{--bg:#f3f4fb;--card:#fff;--ink:#14162b;--mut:#6c7090;--line:#e8e9f4;--acc:#5b4bff;--grad:linear-gradient(135deg,#14503f 0%,#7c3aed 55%,#c026d3 100%);--shadow:0 8px 24px rgba(48,40,130,.09)}
 @media (prefers-color-scheme:dark){:root{--bg:#0b0c16;--card:#171928;--ink:#f1f2fb;--mut:#9ca0bd;--line:#282b40;--acc:#8b7dff;--shadow:0 8px 24px rgba(0,0,0,.35)}}
 body{background:radial-gradient(120% 340px at 50% -80px,rgba(124,58,237,.18),transparent 70%) var(--bg);background-repeat:no-repeat;min-height:100vh;padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 header{padding-top:16px;padding-bottom:12px}
@@ -97,6 +99,28 @@ body{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 .hero.haspic>.big{font-size:clamp(22px,7vw,34px);overflow-wrap:anywhere;min-height:54px}
 nav button{font-size:10px;letter-spacing:-.01em}
 [data-act=invOpen]{cursor:pointer}
+/* Çam · mandalina · hardal */
+:root{--bg:#f3f4ef;--card:#fff;--ink:#17241f;--mut:#5f6e66;--line:#e2e6dd;--acc:#14503f;--in:#1f7a45;--out:#c23b22;--pop:#e8602c;--sun:#f2b134;--grad:#14503f;--shadow:0 6px 18px rgba(23,48,38,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1412;--card:#17201c;--ink:#eef2ec;--mut:#9fada5;--line:#29352f;--acc:#6fc7a4;--in:#63d48d;--out:#ff7a5c;--grad:#1d6650;--shadow:0 6px 18px rgba(0,0,0,.35)}}
+body{font-family:Figtree,system-ui,sans-serif;background:var(--bg)}
+h1,h2,.big,header select,nav button{font-family:'Bricolage Grotesque',Figtree,system-ui,sans-serif}
+h2{text-transform:none;letter-spacing:0;font-size:17px;color:var(--ink);font-weight:700}
+h2:before{content:"";display:inline-block;width:18px;height:6px;border-radius:3px;background:var(--pop);margin-right:8px;vertical-align:middle}
+.on,.pri{background:var(--grad);color:#fff;box-shadow:none}
+.pri{border-bottom:4px solid var(--sun)}
+.hero{background:var(--grad);border-bottom:6px solid var(--sun)}
+.hero:after{right:-42px;top:-48px;width:130px;height:130px;background:radial-gradient(circle,var(--sun) 0 32%,transparent 33% 46%,var(--pop) 47% 62%,transparent 63%);opacity:.9}
+.hero.haspic:after{opacity:.35}
+.hero>small:first-child,.hero>.big{position:relative;z-index:1}
+.hero>.big{font-size:clamp(26px,9vw,36px);white-space:nowrap}
+.hero.haspic>.big{white-space:normal}
+.hero>small:first-child{display:block}
+.hero .big.out{color:#ffc9ba}
+.hero .two>div{position:relative;z-index:1}
+.bar i{background:var(--pop)}
+.bar i.over{background:var(--out)}
+nav button.sel{background:var(--pop);color:#fff}
+.av{border-radius:50%}
 </style>
 </head>
 <body>
@@ -136,7 +160,7 @@ function per(t){const ym=t.date.slice(0,7);if(t.type!=='out'||!db.cutoff||t.noCu
 const monthTx=()=>db.tx.filter(t=>per(t)===month);
 const sum=(a,type)=>a.filter(t=>t.type===type).reduce((s,t)=>s+Math.round(t.amount*100),0)/100;
 const opts=(a,v)=>a.map(c=>`<option${c===v?' selected':''}>${esc(c)}</option>`).join('');
-const av=c=>{let h=0;for(const x of c)h=(h*31+x.codePointAt(0))%360;return `<span class="av" style="background:hsl(${h} 58% 52%)" aria-hidden="true">${esc([...c][0]||'?').toLocaleUpperCase('tr')}</span>`};
+const av=c=>{let h=0;for(const x of c)h=(h*31+x.codePointAt(0))%997;return `<span class="av" style="background:${['#14503f','#d9531f','#a87408','#b5362c','#3f7f55','#8c5a3c','#2a7a76','#6b7420'][h%8]}" aria-hidden="true">${esc([...c][0]||'?').toLocaleUpperCase('tr')}</span>`};
 const txRow=t=>`<div class="row" data-act="edit" data-id="${esc(t.id)}" role="button">${av(t.cat)}<div class="grow">${esc(t.cat)}<br><small>${esc(t.date.split('-').reverse().join('.'))}${invText(t)?' · '+esc(invText(t)):''}${t.note?' · '+esc(t.note):''}${per(t)!==t.date.slice(0,7)?' · '+AYLAR[+per(t).slice(5,7)-1]+' bütçesinde':''}</small></div><div class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${tl(t.amount)}</div></div>`;
 const list=(a,empty)=>`<div class="card">${a.join('')||`<div class="row"><small>${empty}</small></div>`}</div>`;
 const views={
@@ -239,7 +263,7 @@ document.addEventListener('input',carInput);
 document.addEventListener('change',e=>{carInput(e);if(e.target.id==='carSel'){car.id=e.target.value;render()}});
 // ---- Analiz ----
 let period='ay';
-const COLORS=['#2a78d6','#1baf7a','#eda100','#e34948','#4a3aa7','#008300','#e87ba4','#eb6834','#00a3b4','#8c564b','#b5bd00','#c233c2','#0b3d91','#7fbf7f','#ff9896','#5d6d7e'];
+const COLORS=['#14503f','#e8602c','#f2b134','#b5362c','#5c9e6f','#8c5a3c','#e58f9e','#8a9a2b','#2f8f8a','#f48c5a','#c9a227','#7a2e3a','#a3bfa0','#6b6f45','#d9b99b','#59655f'];
 const AY=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
 const byCat=a=>{const o={};a.forEach(t=>o[t.cat]=(o[t.cat]||0)+Math.round(t.amount*100));return o};
 const desc=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
@@ -254,7 +278,7 @@ function pie(parts,total,label){let a=-Math.PI/2;const pt=x=>(100+96*Math.cos(x)
 function block(type,title,cur,yearTx){
  // Her kategorinin kendi rengi var; yıllık sıraya göre verildiği için ay değişse de aynı kalır
  const order=desc(byCat(yearTx.filter(t=>t.type===type))).map(x=>x[0]);
- const col=c=>{const k=order.indexOf(c);return COLORS[k]||`hsl(${Math.round(k*137.5)%360} 55% 52%)`};
+ const col=c=>{const k=order.indexOf(c);return COLORS[k%COLORS.length]};
  const rows=desc(byCat(cur.filter(t=>t.type===type))),total=rows.reduce((s,r)=>s+r[1],0);
  if(!total)return `<h2>${title}</h2>`+list([],'Kayıt yok.');
  const parts=rows.map(r=>[r[0],r[1],col(r[0])]);
@@ -393,7 +417,7 @@ document.addEventListener('input',e=>{const i=e.target.id;if(i==='invKind'||i===
 document.addEventListener('change',e=>{const i=e.target.id;if(tab!=='ekle')return;
  if(i==='invType'){draft.invType=e.target.value;draft.invKind=(INV_KINDS[draft.invType]||[''])[0];render()}
  if(i==='cat'){draft.cat=e.target.value;render()}});
-const INV_COLORS={'Altın':'#eda100','Döviz':'#1baf7a','Fon':'#2a78d6','Diğer':'#8b5cf6','Tür girilmemiş':'#9a9aa2'};
+const INV_COLORS={'Altın':'#f2b134','Döviz':'#14503f','Fon':'#e8602c','Diğer':'#b5362c','Tür girilmemiş':'#9a9aa2'};
 function invPie(all){const o={};all.forEach(t=>{const k=t.invType||'Tür girilmemiş';o[k]=(o[k]||0)+Math.round(t.amount*100)});
  const rows=desc(o),total=rows.reduce((a,r)=>a+r[1],0);if(!total)return '';
  const col=k=>INV_COLORS[k]||'#8b5cf6';
