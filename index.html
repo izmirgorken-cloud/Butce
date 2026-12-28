@@ -133,7 +133,7 @@ nav button.sel{background:var(--pop);color:#fff}
 const KEY='evButce.v1';
 const fresh=()=>({tx:[],fixed:[],budgets:{},cats:{out:['Market','Kira','Faturalar','Benzin','Araç bakım','Ulaşım','Sağlık','Eğitim','Giyim','Eğlence','Diğer'],in:['Maaş','Ek gelir','Diğer']}});
 // Eski kayıtlara araç alanlarını ekler
-function upgrade(d){d.vehicles=Array.isArray(d.vehicles)?d.vehicles:[];d.service=Array.isArray(d.service)?d.service:[];d.holdings=Array.isArray(d.holdings)?d.holdings:[];['Benzin','Araç bakım','Yatırım'].forEach(c=>{if(!d.cats.out.includes(c))d.cats.out.push(c)});return d}
+function upgrade(d){d.vehicles=Array.isArray(d.vehicles)?d.vehicles:[];d.service=Array.isArray(d.service)?d.service:[];d.holdings=Array.isArray(d.holdings)?d.holdings:[];if(!d.inv||typeof d.inv!=='object')d.inv={'Altın':['Gram','Çeyrek','Yarım','Tam','Cumhuriyet'],'Döviz':['Dolar','Euro','Sterlin'],'Fon':[],'Diğer':[]};['Benzin','Araç bakım','Yatırım'].forEach(c=>{if(!d.cats.out.includes(c))d.cats.out.push(c)});return d}
 let db=upgrade(fresh()),canSave=true,locked=false;
 const $=s=>document.querySelector(s);
 const valid=d=>d&&Array.isArray(d.tx)&&Array.isArray(d.fixed)&&d.budgets&&d.cats&&Array.isArray(d.cats.in)&&Array.isArray(d.cats.out);
@@ -186,6 +186,10 @@ butce(){const m=monthTx();
  +`<div class="form"><input id="fname" placeholder="Ad (ör. Aidat)"><div class="two"><input id="famount" inputmode="decimal" placeholder="Tutar"><input id="fday" inputmode="numeric" placeholder="Gün (1-31)"></div><select id="fcat" aria-label="Kategori">${opts(db.cats.out)}</select><button data-act="addFixed">Sabit ödeme ekle</button></div>`},
 ayar(){return `<h2>Yeni kategori</h2><div class="form"><select id="ctype" aria-label="Tür"><option value="out">Gider kategorisi</option><option value="in">Gelir kategorisi</option></select><input id="cname" placeholder="Kategori adı"><button data-act="addCat">Kategori ekle</button></div>
 <small>Dolar kuru: Coinbase; yedek: currency-api ve <a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></small>
+<h2>Yatırım türleri</h2><div class="form"><div class="two"><input id="itype" placeholder="Yeni tür (ör. Kripto)"><button data-act="addInvType">Tür ekle</button></div>
+<select id="iparent" aria-label="Tür">${opts(Object.keys(db.inv),invParent)}</select><div class="two"><input id="ikind" placeholder="Alt tür (ör. Bilezik)"><button data-act="addInvKind">Alt tür ekle</button></div></div>
+<div class="card" style="margin-top:10px">${Object.keys(db.inv).map(t=>`<div class="row"><div><b>${esc(t)}</b></div><button data-act="delInvType" data-t="${esc(t)}">Sil</button></div>`+kindsOf(t).map(k=>`<div class="row" style="padding-left:18px"><div>${esc(k)}</div><button data-act="delInvKind" data-t="${esc(t)}" data-v="${esc(k)}">Sil</button></div>`).join('')).join('')}</div>
+<small>Alt türü olmayan türlerde adı elle yazarsınız. Silmek eski kayıtları değiştirmez.</small>
 <h2>Hesap kesimi</h2><div class="form"><label><small>Hesap kesim günü (1-31, boş = kapalı)</small><input id="cutoff" inputmode="numeric" placeholder="ör. 26" value="${db.cutoff||''}"></label><small>Bu günden sonraki giderler sonraki ayın bütçesinde görünür; kayıt tarihi aynı kalır. Gelirler, taksitler ve sabit ödemeler etkilenmez.</small></div>
 <h2>Yedekleme</h2><div class="form"><small>Veriler yalnızca bu tarayıcıda durur. Ayda bir yedeği kopyalayıp Notlar uygulamasına yapıştırın.</small><button class="pri" data-act="copy">Yedeği kopyala</button>${window.self===window.top?'<button data-act="download">Yedeği dosya olarak indir</button>':''}
 <textarea id="restore" rows="4" placeholder="Geri yüklemek için yedek metnini buraya yapıştırın"></textarea><button data-act="restore">Yedekten geri yükle</button><small>veya yedek dosyası seçin:</small><input id="file" type="file" accept=".json,.txt,application/json"></div>`}
@@ -416,22 +420,23 @@ views.yatirim=()=>{const all=db.tx.filter(t=>t.type==='out'&&t.cat==='Yatırım'
  <h2>Ay ay değişim</h2><div class="card scroll"><table><thead><tr><th>Ay</th><th>Yatırım</th><th>Önceki aya göre</th><th>Birikimli</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
  `+`<h2>Yatırım kayıtları</h2>`+list(list_):`<h2>Kayıt yok</h2>`+list([],'“Ekle” sekmesinde Gider seçip kategoriyi “Yatırım” yapın.'))};
 // ---- Yatırım türü ve miktarı ----
-const INV_KINDS={'Altın':['Gram','Çeyrek','Yarım','Tam','Cumhuriyet'],'Döviz':['Dolar','Euro','Sterlin'],'Fon':null,'Diğer':null};
+const kindsOf=t=>Array.isArray(db.inv[t])?db.inv[t]:[];
+const kindOpts=(t,v)=>opts(v&&!kindsOf(t).includes(v)?[...kindsOf(t),v]:kindsOf(t),v);
 const invText=t=>t.invType?[t.invType,[t.invQty?nf(t.invQty,2):'',t.invKind||''].filter(Boolean).join(' ')].filter(Boolean).join(': '):'';
 const ekleView=views.ekle;
 views.ekle=()=>{const h=ekleView(),d=draft;if((taksit&&!d.id)||d.type!=='out'||d.cat!=='Yatırım')return h;
- const k=INV_KINDS[d.invType];
- const f=`<label><small>Yatırım türü</small><select id="invType"><option value="">Seçin</option>${Object.keys(INV_KINDS).map(x=>`<option${x===d.invType?' selected':''}>${x}</option>`).join('')}</select></label>`
- +(d.invType?`<div class="two">${k?`<select id="invKind" aria-label="Cins">${opts(k,d.invKind)}</select>`:`<input id="invKind" placeholder="${d.invType==='Fon'?'Fon adı / kodu':'Açıklama'}" value="${esc(d.invKind||'')}">`}<input id="invQty" inputmode="decimal" placeholder="${d.invType==='Döviz'?'Miktar (ör. 200)':'Adet / miktar'}" aria-label="Miktar" value="${esc(d.invQty??'')}"></div>`:'');
+ const k=kindsOf(d.invType).length;
+ const f=`<label><small>Yatırım türü</small><select id="invType"><option value="">Seçin</option>${[...new Set([...Object.keys(db.inv),d.invType].filter(Boolean))].map(x=>`<option${x===d.invType?' selected':''}>${x}</option>`).join('')}</select></label>`
+ +(d.invType?`<div class="two">${k?`<select id="invKind" aria-label="Cins">${kindOpts(d.invType,d.invKind)}</select>`:`<input id="invKind" placeholder="${d.invType==='Fon'?'Fon adı / kodu':'Açıklama'}" value="${esc(d.invKind||'')}">`}<input id="invQty" inputmode="decimal" placeholder="${d.invType==='Döviz'?'Miktar (ör. 200)':'Adet / miktar'}" aria-label="Miktar" value="${esc(d.invQty??'')}"></div>`:'');
  return h.replace('<input id="note"',()=>f+'<input id="note"')};
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='invKind'||i==='invQty')draft[i]=e.target.value});
 document.addEventListener('change',e=>{const i=e.target.id;if(tab!=='ekle')return;
- if(i==='invType'){draft.invType=e.target.value;draft.invKind=(INV_KINDS[draft.invType]||[''])[0];render()}
+ if(i==='invType'){draft.invType=e.target.value;draft.invKind=kindsOf(draft.invType)[0]||'';render()}
  if(i==='cat'){draft.cat=e.target.value;render()}});
 const INV_COLORS={'Altın':'#f2b134','Döviz':'#14503f','Fon':'#e8602c','Diğer':'#b5362c','Tür girilmemiş':'#9a9aa2'};
 function invPie(all){const o={};all.forEach(t=>{const k=t.invType||'Tür girilmemiş';o[k]=(o[k]||0)+Math.round(t.amount*100)});
  const rows=desc(o),total=rows.reduce((a,r)=>a+r[1],0);if(!total)return '';
- const col=k=>INV_COLORS[k]||'#8b5cf6';
+ const col=k=>INV_COLORS[k]||COLORS[(3+Math.max(0,Object.keys(db.inv).indexOf(k)))%COLORS.length];
  return `<h2>Yatırım dağılımı (tüm yıllar)</h2><div class="card">${pie(rows.map(([k,v])=>[k,v,col(k),`data-act="invOpen" data-v="${esc(k)}"`]),total,'Yatırım türü')}<table><thead><tr><th>Tür</th><th>Tutar</th><th>Pay</th></tr></thead><tbody>${rows.map(([k,v])=>`<tr data-act="invOpen" data-v="${esc(k)}" role="button"><td><span class="dot" style="background:${col(k)}"></span>${esc(k)} ›</td><td>${money(v)}</td><td>${pct(v,total)}</td></tr>`).join('')}<tr class="tot"><td>Toplam</td><td>${money(total)}</td><td></td></tr></tbody></table></div>`}
 function invSummary(all){const g={};all.forEach(t=>{const key=t.invType?t.invType+(t.invKind?' · '+t.invKind:''):'Tür girilmemiş',x=g[key]||(g[key]={tl:0,qty:0,priced:0});x.tl+=Math.round(t.amount*100);if(t.invQty){x.qty+=t.invQty;x.priced+=Math.round(t.amount*100)}});
  return `<h2>Türe göre (tüm yıllar)</h2>`+list(Object.entries(g).sort((a,b)=>b[1].tl-a[1].tl).map(([n,x])=>`<div class="row" data-act="invOpen" data-v="${esc(n)}" role="button">${av(n)}<div class="grow">${esc(n)}${x.qty?`<br><small>Miktar: ${nf(x.qty,2)}<br>Ortalama alış: ${tl(x.priced/100/x.qty)}</small>`:''}</div><div>${tlText(x.tl/100)} ›${usd(x.tl/100)}</div></div>`),'Kayıt yok.')}
@@ -442,9 +447,9 @@ views.yatirim=()=>{if(!invView)return yatirimView();
 // ---- Mevcut yatırımlar: bütçeden düşmez ----
 let hold=null;
 const holdRow=h=>`<div class="row" data-act="holdEdit" data-id="${esc(h.id)}" role="button">${av(h.invType)}<div class="grow">${esc(invText(h))}<br><small>Mevcut yatırım${h.note?' · '+esc(h.note):''}</small></div><div>${tl(h.amount)}</div></div>`;
-function holdForm(){const k=INV_KINDS[hold.invType];
- return `<h2>${hold.id?'Yatırımı düzenle':'Mevcut yatırım ekle'}</h2><div class="form"><label><small>Yatırım türü</small><select data-hold="invType">${opts(Object.keys(INV_KINDS),hold.invType)}</select></label>
- <div class="two">${k?`<select data-hold="invKind" aria-label="Cins">${opts(k,hold.invKind)}</select>`:`<input data-hold="invKind" placeholder="${hold.invType==='Fon'?'Fon adı / kodu':'Açıklama'}" value="${esc(hold.invKind)}">`}<input data-hold="invQty" inputmode="decimal" placeholder="Miktar / adet" aria-label="Miktar" value="${esc(hold.invQty)}"></div>
+function holdForm(){const k=kindsOf(hold.invType).length;
+ return `<h2>${hold.id?'Yatırımı düzenle':'Mevcut yatırım ekle'}</h2><div class="form"><label><small>Yatırım türü</small><select data-hold="invType">${opts([...new Set([...Object.keys(db.inv),hold.invType])],hold.invType)}</select></label>
+ <div class="two">${k?`<select data-hold="invKind" aria-label="Cins">${kindOpts(hold.invType,hold.invKind)}</select>`:`<input data-hold="invKind" placeholder="${hold.invType==='Fon'?'Fon adı / kodu':'Açıklama'}" value="${esc(hold.invKind)}">`}<input data-hold="invQty" inputmode="decimal" placeholder="Miktar / adet" aria-label="Miktar" value="${esc(hold.invQty)}"></div>
  <input data-hold="amount" inputmode="decimal" placeholder="Toplam TL tutarı (alış maliyeti)" aria-label="TL tutarı" value="${esc(hold.amount)}">
  <input data-hold="note" placeholder="Not (isteğe bağlı)" value="${esc(hold.note)}"><small>Bu kayıt gider sayılmaz, bütçende kalan parayı değiştirmez.</small>
  <button class="pri" data-act="holdSave">${hold.id?'Güncelle':'Kaydet'}</button>${hold.id?'<button data-act="holdDel" class="out">Sil</button>':''}<button data-act="holdCancel">Vazgeç</button></div>`}
@@ -454,7 +459,7 @@ views.yatirim=()=>{if(hold)return holdForm();if(invView)return yatirimBase();
  const extra=`<button class="pri" data-act="holdNew" style="margin-top:12px">＋ Mevcut yatırım ekle</button>${db.holdings.length?'<h2>Mevcut yatırımlarım</h2>'+list(db.holdings.map(holdRow)):''}`+(all.length?invPie(all)+invSummary(all):'');
  const at=h.indexOf('<h2>');return at<0?h+extra:h.slice(0,at)+extra+h.slice(at)};
 function holdAct(a,b){
- if(a==='holdNew')hold={id:null,invType:'Altın',invKind:'Gram',invQty:'',amount:'',note:''};
+ if(a==='holdNew')hold={id:null,invType:Object.keys(db.inv)[0]||'Diğer',invKind:kindsOf(Object.keys(db.inv)[0])[0]||'',invQty:'',amount:'',note:''};
  else if(a==='holdEdit'){const x=db.holdings.find(h=>h.id===b.dataset.id);hold={...x,invQty:x.invQty?String(x.invQty).replace('.',','):'',amount:String(x.amount).replace('.',',')}}
  else if(a==='holdCancel')hold=null;
  else if(a==='holdSave'){const amount=num(hold.amount),qty=num(hold.invQty);if(!qty||!amount){toast('Miktar ve TL tutarı girin');return true}
@@ -463,7 +468,16 @@ function holdAct(a,b){
  else if(a==='holdDel'){if(!sure(b))return true;db.holdings=db.holdings.filter(h=>h.id!==hold.id);save();hold=null;toast('Silindi')}
  else return false;render();scrollTo(0,0);return true}
 document.addEventListener('input',e=>{const k=e.target.dataset.hold;if(k&&hold)hold[k]=e.target.value});
-document.addEventListener('change',e=>{const k=e.target.dataset.hold;if(!k||!hold)return;hold[k]=e.target.value;if(k==='invType'){hold.invKind=(INV_KINDS[hold.invType]||[''])[0];render()}});
+document.addEventListener('change',e=>{const k=e.target.dataset.hold;if(!k||!hold)return;hold[k]=e.target.value;if(k==='invType'){hold.invKind=kindsOf(hold.invType)[0]||'';render()}});
+let invParent='';
+function invAct(a,b){const t=b.dataset.t;
+ const same=(list,n)=>list.some(x=>x.toLocaleLowerCase('tr')===n.toLocaleLowerCase('tr'));
+ if(a==='addInvType'){const n=$('#itype').value.trim();if(!n||n==='__proto__'||same(Object.keys(db.inv),n)){toast('Yeni bir ad girin');return true}db.inv[n]=[];invParent=n}
+ else if(a==='addInvKind'){const p=$('#iparent').value,n=$('#ikind').value.trim();if(!p||!n||same(kindsOf(p),n)){toast('Yeni bir ad girin');return true}db.inv[p]=[...kindsOf(p),n];invParent=p}
+ else if(a==='delInvType'){if(!sure(b))return true;delete db.inv[t]}
+ else if(a==='delInvKind'){if(!sure(b))return true;db.inv[t]=kindsOf(t).filter(k=>k!==b.dataset.v)}
+ else return false;save();render();toast('Güncellendi');return true}
+document.addEventListener('change',e=>{if(e.target.id==='iparent')invParent=e.target.value});
 function txList(){const q=query.toLocaleLowerCase('tr');return list(monthTx().filter(t=>(t.cat+' '+t.note).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.date.localeCompare(a.date)).map(txRow),'Kayıt bulunamadı.')}
 function render(){header();$('header').style.display=tab==='giris'||(tab==='yatirim'&&invView)?'none':'';$('#selM').style.display=tab==='yatirim'?'none':'';$('#view').innerHTML=views[tab]();
  $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['analiz','◕','Analiz'],['yatirim','↗','Yatırım'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('');decorate()}
@@ -477,7 +491,7 @@ function restore(text){let d;try{d=JSON.parse(text)}catch(e){}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data-act]');if(!b)return;
  if(b.dataset.tab){hold=null;invView=null;catView=null;taksit=false;tab=b.dataset.tab;draft=blank();car.form=null;render();scrollTo(0,0);return}
  const a=b.dataset.act,id=b.dataset.id;
- if(carAct(a,b)||planAct(a,b)||holdAct(a,b))return;
+ if(carAct(a,b)||planAct(a,b)||holdAct(a,b)||invAct(a,b))return;
  if(a==='period'){period=b.dataset.v;render()}
  else if(a==='type'){taksit=false;draft.type=b.dataset.v;draft.cat=db.cats[draft.type][0];render()}
  else if(a==='save'){const amount=num(draft.amount);if(!amount)return toast('Geçerli bir tutar girin');if(!draft.date)return toast('Tarih seçin');
