@@ -121,6 +121,19 @@ h2:before{content:"";display:inline-block;width:18px;height:6px;border-radius:3p
 .bar i.over{background:var(--out)}
 nav button.sel{background:var(--pop);color:#fff}
 .av{border-radius:50%}
+.sec{margin-bottom:12px;padding:0 16px}
+.sec summary{display:flex;align-items:center;gap:12px;padding:14px 0;cursor:pointer;list-style:none;min-height:68px}
+.sec summary::-webkit-details-marker{display:none}
+.sec summary:after{content:"›";font-size:24px;color:var(--mut);transition:transform .15s}
+.sec[open] summary:after{transform:rotate(90deg)}
+.sec summary .grow{flex:1;min-width:0}.sec summary small{display:block}
+.sec .form{margin:0;padding:12px 0 16px;border-top:1px solid var(--line)}
+.ico{width:40px;height:40px;flex:none;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:20px}
+.addrow{display:flex;gap:8px}.addrow button{flex:none}
+.group{border-top:1px solid var(--line);padding-top:10px}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:6px 12px;min-height:36px;font-size:13px}
 </style>
 </head>
 <body>
@@ -403,7 +416,7 @@ function decorate(){if(tab!=='arac'||car.form)return;const v=curCar(),hero=$('#v
 document.addEventListener('change',e=>{const x=e.target;
  if(x.id==='useCut')draft.noCut=!x.checked;
  if(x.id==='cutoff'){const v=x.value.trim(),n=Number(v);if(v&&!(Number.isInteger(n)&&n>=1&&n<=31)){x.value=db.cutoff||'';return toast('1-31 arası bir gün girin')}
-  if(v)db.cutoff=n;else delete db.cutoff;save();header();toast('Hesap kesimi güncellendi')}});
+  if(v)db.cutoff=n;else delete db.cutoff;save();render();toast('Hesap kesimi güncellendi')}});
 views.giris=()=>`<div style="min-height:62vh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center"><img src="icon-192.png" alt="" width="88" height="88" style="border-radius:24px"><h1>Ev Bütçesi</h1><small>Devam etmek için alttan bir sekme seçin.</small></div>`;
 // ---- Yatırım: "Yatırım" kategorisindeki giderler ----
 views.yatirim=()=>{const all=db.tx.filter(t=>t.type==='out'&&t.cat==='Yatırım'),y=month.slice(0,4);
@@ -478,6 +491,25 @@ function invAct(a,b){const t=b.dataset.t;
  else if(a==='delInvKind'){if(!sure(b))return true;db.inv[t]=kindsOf(t).filter(k=>k!==b.dataset.v)}
  else return false;save();render();toast('Güncellendi');return true}
 document.addEventListener('change',e=>{if(e.target.id==='iparent')invParent=e.target.value});
+// ---- Ayarlar: açılır bölümler ----
+const openSec=new Set();
+const sec=(id,icon,title,sub,body)=>`<details class="card sec" data-sec="${id}"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">${icon}</span><span class="grow"><b>${title}</b><small>${sub}</small></span></summary><div class="form">${body}</div></details>`;
+const chip=(label,attrs)=>`<button class="chip" ${attrs} aria-label="${esc(label)} sil">${esc(label)} ✕</button>`;
+document.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.sec;if(id)e.target.open?openSec.add(id):openSec.delete(id)},true);
+views.ayar=()=>{const types=Object.keys(db.inv);
+ return sec('kat','🏷️','Kategoriler',`${db.cats.out.length} gider · ${db.cats.in.length} gelir`,
+  `<select id="ctype" aria-label="Tür"><option value="out">Gider kategorisi</option><option value="in">Gelir kategorisi</option></select><div class="addrow"><input id="cname" placeholder="Kategori adı"><button data-act="addCat">Ekle</button></div>`)
+ +sec('inv','📈','Yatırım türleri',`${types.length} tür`,
+  `<div class="addrow"><input id="itype" placeholder="Yeni tür (ör. Kripto)"><button data-act="addInvType">Ekle</button></div>
+  <label><small>Alt tür eklenecek tür</small><select id="iparent">${opts(types,invParent)}</select></label><div class="addrow"><input id="ikind" placeholder="Alt tür (ör. Bilezik)"><button data-act="addInvKind">Ekle</button></div>
+  ${types.map(t=>`<div class="group"><div class="ghead"><b>${esc(t)}</b><button class="chip out" data-act="delInvType" data-t="${esc(t)}">Türü sil</button></div><div class="chips">${kindsOf(t).map(k=>chip(k,`data-act="delInvKind" data-t="${esc(t)}" data-v="${esc(k)}"`)).join('')||'<small>Alt tür yok, adı elle yazılır.</small>'}</div></div>`).join('')}
+  <small>Silmek için iki kez dokunun. Eski kayıtlar değişmez.</small>`)
+ +sec('cut','📅','Hesap kesimi',db.cutoff?`Her ayın ${db.cutoff}. günü`:'Kapalı',
+  `<label><small>Hesap kesim günü (1-31, boş = kapalı)</small><input id="cutoff" inputmode="numeric" placeholder="ör. 26" value="${db.cutoff||''}"></label><small>Bu günden sonraki giderler sonraki ayın bütçesinde görünür; kayıt tarihi aynı kalır. Gelirler, taksitler ve sabit ödemeler etkilenmez.</small>`)
+ +sec('yedek','💾','Yedekleme','Kopyala veya geri yükle',
+  `<small>Veriler yalnızca bu tarayıcıda durur. Ayda bir yedek alın.</small><button class="pri" data-act="copy">Yedeği kopyala</button>${window.self===window.top?'<button data-act="download">Yedeği dosya olarak indir</button>':''}
+  <b>Geri yükle</b><textarea id="restore" rows="3" placeholder="Yedek metnini buraya yapıştırın"></textarea><button data-act="restore">Yedekten geri yükle</button><small>veya yedek dosyası seçin:</small><input id="file" type="file" accept=".json,.txt,application/json">`)
+ +`<p><small>Dolar kuru: Coinbase; yedek: currency-api ve <a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></small></p>`};
 function txList(){const q=query.toLocaleLowerCase('tr');return list(monthTx().filter(t=>(t.cat+' '+t.note).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.date.localeCompare(a.date)).map(txRow),'Kayıt bulunamadı.')}
 function render(){header();$('header').style.display=tab==='giris'||(tab==='yatirim'&&invView)?'none':'';$('#selM').style.display=tab==='yatirim'?'none':'';$('#view').innerHTML=views[tab]();
  $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['analiz','◕','Analiz'],['yatirim','↗','Yatırım'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('');decorate()}
