@@ -62,6 +62,7 @@ header{gap:8px}
 body{background:radial-gradient(120% 340px at 50% -80px,rgba(124,58,237,.18),transparent 70%) var(--bg);background-repeat:no-repeat;min-height:100vh;padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 header{padding-top:16px;padding-bottom:12px}
 #eye{flex:none;min-width:48px;background:var(--card);box-shadow:var(--shadow);font-size:18px}body.hidenums input[inputmode=decimal]:not(:focus){filter:blur(6px)}
+h2.fold{display:flex;align-items:center;cursor:pointer;min-height:44px}h2.fold::after{content:'›';margin-left:auto;padding:0 6px;font-size:22px;transition:transform .15s}h2.fold[aria-expanded=true]::after{transform:rotate(90deg)}h2.fold em{font-style:normal;font-size:13px;margin-left:8px;opacity:.65}
 header select{font-weight:700;font-size:18px;border:0;border-radius:16px;box-shadow:var(--shadow);text-align:center;text-align-last:center}
 h2{text-transform:uppercase;letter-spacing:.07em;font-size:12px;margin:22px 6px 8px}
 input,select,textarea{border-radius:14px}
@@ -712,9 +713,22 @@ views.ozet=()=>{const h=ozetL();if(catView)return h;return h.replace('<h2>Harcam
 document.body.classList.toggle('hidenums',hideNums);
 const startAuto=runAuto();if(startAuto)setTimeout(()=>toast(startAuto+' düzenli kayıt eklendi'),300);
 if(db.cutHist||db.goldV)save();
+// ---- Başlığa dokununca altı açılır; başlangıçta kapalı ----
+function foldHeads(){if(catView||(tab==='arac'&&car.form)||(tab==='yatirim'&&(hold||sale||invView)))return;
+ document.querySelectorAll('#view h2').forEach(h=>{const title=h.textContent.trim();if(/^(Kayıtlar \(|Bu ayın kayıtları|Hızlı ekle|Sık girdikleriniz)/.test(title))return;
+  const body=document.createElement('div');let x=h.nextElementSibling;
+  while(x&&x.tagName!=='H2'&&!x.matches('.two,[data-sec=hgs],[data-sec=benzin],[data-sec=bakim]')){const next=x.nextElementSibling;body.appendChild(x);x=next}
+  if(!body.children.length)return;h.after(body);
+  const key='h:'+tab+':'+title.replace(new RegExp(AYLAR.join('|')+'|\\d+','g'),'');
+  const over=body.querySelectorAll('.bar i.over').length,count=/^(Bekleyen|Araç hatırlatmaları)/.test(title)?body.querySelectorAll('.row').length:0;
+  const note=count?count+' adet':title==='Bütçe limitleri'&&over?over+' aşıldı':'';if(note)h.insertAdjacentHTML('beforeend','<em>'+note+'</em>');
+  const set=open=>{h.setAttribute('aria-expanded',open);body.hidden=!open};
+  h.classList.add('fold');h.setAttribute('role','button');h.tabIndex=0;set(openSec.has(key));
+  h.onclick=()=>{const open=body.hidden;open?openSec.add(key):openSec.delete(key);set(open)};
+  h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}})}
 function txList(){const q=query.toLocaleLowerCase('tr');return list(monthTx().filter(t=>(t.cat+' '+t.note).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.date.localeCompare(a.date)).map(txRow),'Kayıt bulunamadı.')}
 function render(){header();$('header').style.display=tab==='giris'||(tab==='yatirim'&&invView)?'none':'';$('#selM').style.display=tab==='yatirim'||(tab==='analiz'&&(anMode!=='gg'||period==='yil'))?'none':'';$('#view').innerHTML=views[tab]();
- $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['analiz','◕','Analiz'],['yatirim','↗','Yatırım'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('');decorate()}
+ $('#nav').innerHTML=[['ozet','◔','Özet'],['islem','☰','Kayıtlar'],['analiz','◕','Analiz'],['yatirim','↗','Yatırım'],['ekle','＋','Ekle'],['arac','⛽︎','Araç'],['butce','◎','Bütçe'],['ayar','⚙︎','Ayarlar']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'sel':''}"><b>${i}</b>${l}</button>`).join('');decorate();foldHeads()}
 const pick=()=>{month=$('#selY').value+'-'+$('#selM').value;catView=null;render()};
 $('#selY').onchange=pick;$('#selM').onchange=pick;
 // İki kez dokunarak onay
