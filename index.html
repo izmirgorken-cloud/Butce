@@ -533,7 +533,7 @@ const openSec=new Set();
 const sec=(id,icon,title,sub,body)=>`<details class="card sec" data-sec="${id}"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">${icon}</span><span class="grow"><b>${title}</b><small>${sub}</small></span></summary><div class="form">${body}</div></details>`;
 const chip=(label,attrs)=>`<button class="chip" ${attrs} aria-label="${esc(label)} sil">${esc(label)} ✕</button>`;
 document.addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.sec;if(id)e.target.open?openSec.add(id):openSec.delete(id)},true);
-let catEdit=null;
+let catEdit=null,accEdit=null;
 const LOCKED=['Benzin','Araç bakım','HGS','Yatırım','Taksit'];
 const catRows=(type,title)=>`<div class="group"><div class="ghead"><b>${title}</b></div>${db.cats[type].map((c,k)=>catEdit&&catEdit.type===type&&catEdit.name===c
  ?`<div class="addrow"><input id="rename" aria-label="Yeni ad" value="${esc(c)}"><button data-act="renSave">Kaydet</button><button data-act="renCancel">✕</button></div>`
@@ -752,13 +752,15 @@ const ayarQ=views.ayar;
 views.ayar=()=>{const now=today().slice(0,7);let o='<option value="">Kapalı</option>';
  for(let k=1;k>=-24;k--){const v=addMonths(now,k);o+=`<option value="${v}"${db.carry===v?' selected':''}>${ymText(v)} ayından başlat</option>`}
  const owners=[...new Set(['Ben','Eşim','Ortak',...db.accounts.map(a=>a.owner).filter(Boolean)])];
+ const ae=accEdit&&db.accounts.find(x=>x.id===accEdit);
  const accSec=sec('hesap','💳','Hesaplar ve kartlar',db.accounts.length+' hesap/kart',
-  `<div class="form"><select id="accKind" aria-label="Tür"><option value="bank">🏦 Banka / Nakit Hesabı</option><option value="credit">💳 Kredi Kartı</option></select>
-  <input id="accName" placeholder="Ad (ör. Ziraat Vadesiz, Bonus)">
-  <input id="accOwner" list="ownerList" placeholder="Kişi / sahibi (ör. Ben, Eşim, Ortak)"><datalist id="ownerList">${owners.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
-  <input id="accBal" inputmode="decimal" placeholder="Açılış bakiyesi / başlangıç borcu (₺)">
-  <button data-act="accAdd">Hesap / kart ekle</button></div>`
-  +(db.accounts.map(a=>`<div class="row"><div class="grow"><b>${a.kind==='credit'?'💳':'🏦'} ${esc(a.name)}</b>${a.owner?` <small>· ${esc(a.owner)}</small>`:''}<br><small>${a.kind==='credit'?'Kredi kartı · Başlangıç borcu':'Banka/Nakit · Açılış bakiyesi'}: ${tlText(a.balance||0)}</small></div><button class="chip out" data-act="accDel" data-id="${esc(a.id)}">Sil</button></div>`).join('')||'<small>Henüz banka hesabı veya kredi kartı eklenmedi.</small>'));
+  `<div class="form">${ae?`<b>Düzenleniyor: ${esc(ae.name)}</b>`:''}<select id="accKind" aria-label="Tür"><option value="bank"${ae&&ae.kind==='bank'?' selected':''}>🏦 Banka / Nakit Hesabı</option><option value="credit"${ae&&ae.kind==='credit'?' selected':''}>💳 Kredi Kartı</option></select>
+  <input id="accName" placeholder="Ad (ör. Ziraat Vadesiz, Bonus)" value="${ae?esc(ae.name):''}">
+  <input id="accOwner" list="ownerList" placeholder="Kişi / sahibi (ör. Ben, Eşim, Ortak)" value="${ae?esc(ae.owner||''):''}"><datalist id="ownerList">${owners.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+  <input id="accBal" inputmode="decimal" placeholder="Açılış bakiyesi / başlangıç borcu (₺)" value="${ae&&ae.balance?esc(String(ae.balance).replace('.',',')):''}">
+  <label class="chk" id="accCarryWrap" style="${(ae?ae.kind==='credit':true)?'':'display:none'}"><input type="checkbox" id="accCarry"${ae?ae.carryDebt?' checked':'':' checked'}> Kredi kartında başlangıç borcu sonraki aylara devretsin</label>
+  <button class="${ae?'pri':''}" data-act="${ae?'accSave':'accAdd'}">${ae?'Güncelle':'Hesap / kart ekle'}</button>${ae?'<button data-act="accCancel">Vazgeç</button>':''}</div>`
+  +(db.accounts.map(a=>`<div class="row"><div class="grow"><b>${a.kind==='credit'?'💳':'🏦'} ${esc(a.name)}</b>${a.owner?` <small>· ${esc(a.owner)}</small>`:''}<br><small>${a.kind==='credit'?'Kredi kartı · Başlangıç borcu'+(a.carryDebt?' (devirli)':' (tek ay)'):'Banka/Nakit · Açılış bakiyesi'}: ${tlText(a.balance||0)}</small></div><button class="chip" data-act="accEdit" data-id="${esc(a.id)}">Düzenle</button><button class="chip out" data-act="accDel" data-id="${esc(a.id)}">Sil</button></div>`).join('')||'<small>Henüz banka hesabı veya kredi kartı eklenmedi.</small>'));
  const extra=accSec+sec('devir','🔁','Devir',db.carry?ymText(db.carry)+' ayından beri':'Kapalı',`<select id="carry" aria-label="Devir başlangıcı">${o}</select><small>Başlangıç ayından itibaren her ayın kalanı (eksi de olabilir) sonraki aya eklenir. Özet'te görünür; kayıt oluşturmaz.</small>`)
   +sec('quick','⚡','Hızlı ekleme',db.quick.length+' kayıt',db.quick.map(q=>`<div class="row"><div class="grow">${esc(quickLabel(q))}<br><small>${esc(q.cat)}</small></div><button class="chip out" data-act="quickDel" data-v="${esc(q.id)}">Sil</button></div>`).join('')||'<small>Gider girerken “Hızlı eklemeye de kaydet” kutusunu işaretleyin.</small>');
  return ayarQ().replace('<details class="card sec" data-sec="yedek"',()=>extra+'<details class="card sec" data-sec="yedek"')};
@@ -773,8 +775,11 @@ function moreAct(a,b){const v=b.dataset.v,id=b.dataset.id;
  else if(a==='quickAdd'){const q=db.quick.concat(suggestions()).find(q=>q.id===v),t={id:uid(),type:q.type,cat:q.cat,amount:q.amount,note:q.note,date:today(),...(q.meal&&{meal:q.meal})};db.tx.push(t);save();lastQuick={...q,tx:t.id};render();if(per(t)!==t.date.slice(0,7))toast(ymText(per(t))+' bütçesine yazıldı');return true}
  else if(a==='quickUndo'){db.tx=db.tx.filter(t=>t.id!==lastQuick.tx);lastQuick=null;save();toast('Geri alındı')}
  else if(a==='quickDel'){if(!sure(b))return true;db.quick=db.quick.filter(q=>q.id!==v);save()}
- else if(a==='accAdd'){const name=($('#accName').value||'').trim(),owner=($('#accOwner').value||'').trim(),kind=$('#accKind').value,bal=num($('#accBal').value||'');if(!name){toast('Hesap veya kart adı girin');return true}db.accounts.push({id:uid(),name,kind,balance:bal,...(owner&&{owner})});save();toast('Eklendi')}
- else if(a==='accDel'){if(!sure(b))return true;db.accounts=db.accounts.filter(x=>x.id!==id);save();toast('Silindi')}
+ else if(a==='accAdd'){const name=($('#accName').value||'').trim(),owner=($('#accOwner').value||'').trim(),kind=$('#accKind').value,bal=num($('#accBal').value||''),carryEl=$('#accCarry'),carryDebt=kind==='credit'&&bal>0&&(carryEl?carryEl.checked:true);if(!name){toast('Hesap veya kart adı girin');return true}db.accounts.push({id:uid(),name,kind,balance:bal,fromYm:month,carryDebt,...(owner&&{owner})});save();toast('Eklendi')}
+ else if(a==='accEdit'){accEdit=id;openSec.add('hesap')}
+ else if(a==='accCancel'){accEdit=null}
+ else if(a==='accSave'){const x=db.accounts.find(q=>q.id===accEdit);if(!x){accEdit=null;return true}const name=($('#accName').value||'').trim(),owner=($('#accOwner').value||'').trim(),kind=$('#accKind').value,bal=num($('#accBal').value||''),carryEl=$('#accCarry');if(!name){toast('Hesap veya kart adı girin');return true}x.name=name;x.kind=kind;x.balance=bal;if(owner)x.owner=owner;else delete x.owner;if(kind==='credit'){x.carryDebt=carryEl?carryEl.checked:bal>0;if(!x.fromYm)x.fromYm=month}else{x.carryDebt=false}accEdit=null;save();toast('Güncellendi')}
+ else if(a==='accDel'){if(!sure(b))return true;db.accounts=db.accounts.filter(x=>x.id!==id);if(accEdit===id)accEdit=null;save();toast('Silindi')}
  else return false;render();scrollTo(0,0);return true}
 document.addEventListener('input',e=>{const k=e.target.dataset.sale;if(k&&sale&&e.target.type!=='checkbox')sale[k]=e.target.value});
 document.addEventListener('change',e=>{const x=e.target;
@@ -859,13 +864,18 @@ function accStats(a,ym){
   const cur=tx.filter(t=>per(t)===ym);
   return{bal:bal/100,mIn:cents(cur.filter(t=>t.type==='in'))/100,mOut:cents(cur.filter(t=>t.type==='out'))/100,cur:cur.sort((x,y)=>y.date.localeCompare(x.date))};
  }else{
-  // Kredi kartı: ay bazında yalnızca o aya (ekstreye) düşen taksit ve harcamalar
+  // Kredi kartı: başlangıç borcu yalnızca ilk/başlangıç ayında veya ödenene kadar devreder; sonraki aylarda sıfırlanır
+  const baseYm=(a.fromYm)||today().slice(0,7);
+  const till=tx.filter(t=>per(t)<=ym);
+  const totalDebt=Math.round((a.balance||0)*100)+cents(till.filter(t=>t.type==='out'))-cents(till.filter(t=>t.type==='in'));
   const cur=tx.filter(t=>per(t)===ym);
-  const monthDebt=cents(cur.filter(t=>t.type==='out'))/100;
+  const monthOut=cents(cur.filter(t=>t.type==='out'))/100;
   const monthPay=cents(cur.filter(t=>t.type==='in'))/100;
-  const initDebt=a.balance||0;
-  const netMonth=Math.round((initDebt+monthDebt-monthPay)*100)/100;
-  return{monthDebt:Math.round((initDebt+monthDebt)*100)/100,monthPay,netMonth,cur:cur.sort((x,y)=>y.date.localeCompare(x.date))};
+  const hasBase=(ym===baseYm||(a.carryDebt&&ym>=baseYm));
+  const initDebt=hasBase?(a.balance||0):0;
+  const netMonth=Math.round((initDebt+monthOut-monthPay)*100)/100;
+  const runningDebt=Math.max(0,Math.round(totalDebt)/100);
+  return{monthDebt:Math.round((initDebt+monthOut)*100)/100,monthPay,netMonth,runningDebt,cur:cur.sort((x,y)=>y.date.localeCompare(x.date))};
  }
 }
 function accBox(a){
@@ -873,7 +883,8 @@ function accBox(a){
  if(a.kind==='bank'){
   return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">🏦</span><span class="grow"><b>${esc(accLabel(a))}</b><small>Giren ${tlText(s.mIn)} · Çıkan ${tlText(s.mOut)}</small></span><span class="amt ${s.bal<0?'out':''}">${tlText(s.bal)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay hareket yok.</small>'}<small>Açılış bakiyesi: ${tlText(a.balance||0)}</small></div></details>`;
  }
- return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">💳</span><span class="grow"><b>${esc(accLabel(a))}</b><small>${ymText(month)} ekstresi${s.monthPay?' · Ödenen '+tlText(s.monthPay):''}</small></span><span class="amt ${s.netMonth>0?'out':''}">${tlText(s.netMonth)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}<small>Yalnızca bu aya düşen harcama ve taksitler gösterilir.</small></div></details>`;
+ const debtNote=a.balance?` · Açılış ${tlText(a.balance)} (${a.carryDebt?'devirli':'yalnızca başlangıç ayı'})`:'';
+ return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">💳</span><span class="grow"><b>${esc(accLabel(a))}</b><small>${ymText(month)} ekstresi${s.monthPay?' · Ödenen '+tlText(s.monthPay):''}${s.runningDebt!==undefined?' · Güncel borç '+tlText(s.runningDebt):''}</small></span><span class="amt ${s.netMonth>0?'out':''}">${tlText(s.netMonth)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}<small>Yalnızca bu aya düşen harcama ve taksitler gösterilir${debtNote}.</small></div></details>`;
 }
 function ownerSummary(owner,accs){
  let mIn=0,mOut=0,bankBal=0,credDebt=0;
@@ -882,10 +893,11 @@ function ownerSummary(owner,accs){
   if(a.kind==='bank'){mIn+=st.mIn;mOut+=st.mOut;bankBal+=st.bal}
   else{mOut+=st.monthDebt;credDebt+=st.netMonth}
  });
- const sub=Math.round((mIn-mOut)*100)/100;
- const cls=sub<0?'out':'in';
- const sgn=sub>0?'+':'';
- return `<div class="card" style="margin-top:8px;padding:12px 16px"><div class="row" style="padding:0;border:0"><div><b>${esc(owner)} · Alt toplam</b><br><small>Giren ${tlText(mIn)} · Çıkan ${tlText(mOut)} · Hesap ${tlText(bankBal)}${credDebt?' · Kart '+tlText(credDebt):''}</small></div><div class="${cls}" style="text-align:right"><b>${sgn}${tlText(sub)}</b></div></div></div>`;
+ const net=Math.round((bankBal-credDebt)*100)/100;
+ const flow=Math.round((mIn-mOut)*100)/100;
+ const cls=net<0?'out':'in';
+ const sgn=net>0?'+':'';
+ return `<div class="card" style="margin-top:8px;padding:12px 16px"><div class="row" style="padding:0;border:0"><div><b>${esc(owner)} · Alt toplam</b><br><small>Giren ${tlText(mIn)} · Çıkan ${tlText(mOut)} · Hesap ${tlText(bankBal)}${credDebt?' · Kart '+tlText(credDebt):''} · Ay akışı ${flow>=0?'+':''}${tlText(flow)}</small></div><div class="${cls}" style="text-align:right"><b>${sgn}${tlText(net)}</b></div></div></div>`;
 }
 function accSummaryBar(){
  const accs=db.accounts||[];if(!accs.length)return '';
@@ -920,6 +932,7 @@ views.ekle=()=>{const h=ekleM(),d=draft;if(taksit&&!d.id)return h;
 document.addEventListener('change',e=>{
  if(e.target.id==='useMeal'){const v=e.target.value;if(v.startsWith('meal:')){draft.meal=v.slice(5);delete draft.acc}else if(v.startsWith('acc:')){draft.acc=v.slice(4);delete draft.meal}else{delete draft.meal;delete draft.acc}const y=scrollY;render();scrollTo(0,y)}
  if(e.target.id==='useAcc'){const v=e.target.value;if(v)draft.acc=v;else delete draft.acc;const y=scrollY;render();scrollTo(0,y)}
+ if(e.target.id==='accKind'){const w=$('#accCarryWrap');if(w)w.style.display=e.target.value==='credit'?'':'none'}
 });
 function txList(){const q=query.toLocaleLowerCase('tr');return list(monthAll().filter(t=>(t.cat+' '+t.note).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.date.localeCompare(a.date)).map(txRow),'Kayıt bulunamadı.')}
 function render(){header();$('header').style.display=tab==='giris'||(tab==='yatirim'&&invView)?'none':'';$('#selM').style.display=tab==='yatirim'||(tab==='analiz'&&((anMode!=='gg'&&anMode!=='yemek')||period==='yil'))?'none':'';$('#view').innerHTML=views[tab]();
