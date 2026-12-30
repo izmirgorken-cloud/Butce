@@ -875,9 +875,31 @@ function accBox(a){
  }
  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">💳</span><span class="grow"><b>${esc(accLabel(a))}</b><small>${ymText(month)} ekstresi${s.monthPay?' · Ödenen '+tlText(s.monthPay):''}</small></span><span class="amt ${s.netMonth>0?'out':''}">${tlText(s.netMonth)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}<small>Yalnızca bu aya düşen harcama ve taksitler gösterilir.</small></div></details>`;
 }
+function ownerSummary(owner,accs){
+ let mIn=0,mOut=0,bankBal=0,credDebt=0;
+ accs.forEach(a=>{
+  const st=accStats(a,month);
+  if(a.kind==='bank'){mIn+=st.mIn;mOut+=st.mOut;bankBal+=st.bal}
+  else{mOut+=st.monthDebt;credDebt+=st.netMonth}
+ });
+ const sub=Math.round((mIn-mOut)*100)/100;
+ const cls=sub<0?'out':'in';
+ const sgn=sub>0?'+':'';
+ return `<div class="card" style="margin-top:8px;padding:12px 16px"><div class="row" style="padding:0;border:0"><div><b>${esc(owner)} · Alt toplam</b><br><small>Giren ${tlText(mIn)} · Çıkan ${tlText(mOut)} · Hesap ${tlText(bankBal)}${credDebt?' · Kart '+tlText(credDebt):''}</small></div><div class="${cls}" style="text-align:right"><b>${sgn}${tlText(sub)}</b></div></div></div>`;
+}
 function accSummaryBar(){
  const accs=db.accounts||[];if(!accs.length)return '';
- return accs.map(accBox).join('');
+ const hasOwner=accs.some(a=>a.owner);
+ if(!hasOwner)return accs.map(accBox).join('');
+ const groups=new Map();
+ accs.forEach(a=>{const k=a.owner||'Diğer';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a)});
+ let out='';
+ groups.forEach((listAcc,owner)=>{
+  out+=`<h2 style="margin-top:16px">${esc(owner)}</h2>`;
+  out+=listAcc.map(accBox).join('');
+  out+=ownerSummary(owner,listAcc);
+ });
+ return out;
 }
 const ozetM=views.ozet;
 views.ozet=()=>{const h=ozetM();if(catView)return h;const box=CARDS.map(cardBox).join('')+accSummaryBar(),at=h.indexOf('<h2>');return at<0?h+box:h.slice(0,at)+box+h.slice(at)};
