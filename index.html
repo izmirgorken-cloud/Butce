@@ -200,7 +200,7 @@ const monthTx=()=>monthAll().filter(t=>!isCard(t));
 const sum=(a,type)=>a.filter(t=>t.type===type).reduce((s,t)=>s+Math.round(t.amount*100),0)/100;
 const opts=(a,v)=>a.map(c=>`<option${c===v?' selected':''}>${esc(c)}</option>`).join('');
 const av=c=>{let h=0;for(const x of c)h=(h*31+x.codePointAt(0))%997;return `<span class="av" style="background:${['#14503f','#d9531f','#a87408','#b5362c','#3f7f55','#8c5a3c','#2a7a76','#6b7420'][h%8]}" aria-hidden="true">${esc([...c][0]||'?').toLocaleUpperCase('tr')}</span>`};
-const txRow=t=>`<div class="row" data-act="edit" data-id="${esc(t.id)}" role="button">${av(t.cat)}<div class="grow">${esc(t.cat)}<br><small>${esc(t.date.split('-').reverse().join('.'))}${invText(t)?' · '+esc(invText(t)):''}${t.note?' · '+esc(t.note):''}${t.meal?' · '+esc(t.meal)+' kartından':t.acc&&accById(t.acc)?' · '+esc(accById(t.acc).name):''}${per(t)!==t.date.slice(0,7)?' · '+AYLAR[+per(t).slice(5,7)-1]+' bütçesinde':''}</small></div><div class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${tl(t.amount)}</div></div>`;
+const txRow=t=>`<div class="row" data-act="edit" data-id="${esc(t.id)}" role="button">${av(t.cat)}<div class="grow">${esc(t.cat)}<br><small>${esc(t.date.split('-').reverse().join('.'))}${invText(t)?' · '+esc(invText(t)):''}${t.note?' · '+esc(t.note):''}${t.meal?' · '+esc(t.meal)+' kartından':t.acc&&accById(t.acc)?' · '+esc(accLabel(accById(t.acc))):''}${per(t)!==t.date.slice(0,7)?' · '+AYLAR[+per(t).slice(5,7)-1]+' bütçesinde':''}</small></div><div class="${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'}${tl(t.amount)}</div></div>`;
 const list=(a,empty)=>`<div class="card">${a.join('')||`<div class="row"><small>${empty}</small></div>`}</div>`;
 const views={
 ozet(){const m=monthTx(),i=sum(m,'in'),o=sum(m,'out');
@@ -256,8 +256,8 @@ function alerts(){const out=[],now=new Date(today()+'T12:00');
  return out}
 const alertBox=()=>{const a=alerts();return a.length?`<h2>Araç hatırlatmaları</h2>`+list(a.map(x=>`<div class="row"><div class="${x.late?'out':''}">${esc(x.text)}</div></div>`)):''};
 const carPaySelect=()=>{const accs=db.accounts||[];const cur=car.d.meal?'meal:'+car.d.meal:(car.d.acc?'acc:'+car.d.acc:'');
- const banks=accs.filter(a=>a.kind==='bank').map(a=>`<option value="acc:${esc(a.id)}"${cur==='acc:'+a.id?' selected':''}>🏦 ${esc(a.name)}</option>`).join('');
- const creds=accs.filter(a=>a.kind==='credit').map(a=>`<option value="acc:${esc(a.id)}"${cur==='acc:'+a.id?' selected':''}>💳 ${esc(a.name)} (Kredi kartı)</option>`).join('');
+ const banks=accs.filter(a=>a.kind==='bank').map(a=>`<option value="acc:${esc(a.id)}"${cur==='acc:'+a.id?' selected':''}>🏦 ${esc(accLabel(a))}</option>`).join('');
+ const creds=accs.filter(a=>a.kind==='credit').map(a=>`<option value="acc:${esc(a.id)}"${cur==='acc:'+a.id?' selected':''}>💳 ${esc(accLabel(a))} (Kredi kartı)</option>`).join('');
  const meals=CARDS.map(c=>`<option value="meal:${c}"${cur==='meal:'+c?' selected':''}>🍽️ ${c} yemek kartı</option>`).join('');
  return `<label><small>Ödeme hesabı / kartı</small><select data-car="pay"><option value="">Genel (seçilmedi)</option>${banks}${creds}${meals}</select></label>`};
 const applyCarPay=t=>{if(car.d.meal){t.meal=car.d.meal;delete t.acc}else{delete t.meal;if(car.d.acc)t.acc=car.d.acc;else delete t.acc}};
@@ -396,7 +396,7 @@ function planForm(){const cats=db.cats.out.includes('Taksit')?db.cats.out:[...db
  <div class="two"><input data-plan="amount" inputmode="decimal" placeholder="Tutar (₺)" aria-label="Tutar" value="${esc(pf.amount)}"><input data-plan="count" inputmode="numeric" placeholder="Taksit sayısı" aria-label="Taksit sayısı" value="${esc(pf.count)}"></div>
  <label><small>İlk taksit ayı</small><select data-plan="start">${starts}</select></label><small id="planEnd">${endText()}</small>
  <label><small>Kategori</small><select data-plan="cat">${opts(cats,pf.cat)}</select></label>
- ${db.accounts.length?`<label><small>Ödeme hesabı / kredi kartı</small><select data-plan="acc"><option value="">Seçilmedi (genel)</option>${db.accounts.map(a=>`<option value="${esc(a.id)}"${pf.acc===a.id?' selected':''}>${a.kind==='credit'?'💳 ':'🏦 '}${esc(a.name)}</option>`).join('')}</select></label>`:""}
+ ${db.accounts.length?`<label><small>Ödeme hesabı / kredi kartı</small><select data-plan="acc"><option value="">Seçilmedi (genel)</option>${db.accounts.map(a=>`<option value="${esc(a.id)}"${pf.acc===a.id?' selected':''}>${a.kind==='credit'?'💳 ':'🏦 '}${esc(accLabel(a))}</option>`).join('')}</select></label>`:""}
  <button class="pri" data-act="planSave">Taksitleri ekle</button>
  <h2>Kayıtlı taksitler</h2>`+list(plans().map(x=>`<div class="row"><div>${esc(x.name)}<br><small>${ymText(x.first)} – ${ymText(x.last)} · ${x.count} kayıt<br>${x.left?'Bu ay dahil '+x.left+' taksit, '+tl(x.rest):'Tamamlandı'}</small></div><div>${x.last>today().slice(0,7)?`<button class="chip" data-act="planRest" data-id="${esc(x.id)}">Kalanları sil</button><br>`:''}<button class="chip out" data-act="planDel" data-id="${esc(x.id)}">Tümünü sil</button></div></div>`),'Henüz taksit planı yok.')}
 const addForm=views.ekle;
@@ -748,12 +748,14 @@ views.analiz=()=>{const h=anQ();if(catView||anMode!=='gg'||period!=='ay')return 
 const ayarQ=views.ayar;
 views.ayar=()=>{const now=today().slice(0,7);let o='<option value="">Kapalı</option>';
  for(let k=1;k>=-24;k--){const v=addMonths(now,k);o+=`<option value="${v}"${db.carry===v?' selected':''}>${ymText(v)} ayından başlat</option>`}
+ const owners=[...new Set(['Ben','Eşim','Ortak',...db.accounts.map(a=>a.owner).filter(Boolean)])];
  const accSec=sec('hesap','💳','Hesaplar ve kartlar',db.accounts.length+' hesap/kart',
   `<div class="form"><select id="accKind" aria-label="Tür"><option value="bank">🏦 Banka / Nakit Hesabı</option><option value="credit">💳 Kredi Kartı</option></select>
   <input id="accName" placeholder="Ad (ör. Ziraat Vadesiz, Bonus)">
+  <input id="accOwner" list="ownerList" placeholder="Kişi / sahibi (ör. Ben, Eşim, Ortak)"><datalist id="ownerList">${owners.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
   <input id="accBal" inputmode="decimal" placeholder="Açılış bakiyesi / başlangıç borcu (₺)">
   <button data-act="accAdd">Hesap / kart ekle</button></div>`
-  +(db.accounts.map(a=>`<div class="row"><div class="grow"><b>${a.kind==='credit'?'💳':'🏦'} ${esc(a.name)}</b><br><small>${a.kind==='credit'?'Kredi kartı · Başlangıç borcu':'Banka/Nakit · Açılış bakiyesi'}: ${tlText(a.balance||0)}</small></div><button class="chip out" data-act="accDel" data-id="${esc(a.id)}">Sil</button></div>`).join('')||'<small>Henüz banka hesabı veya kredi kartı eklenmedi.</small>'));
+  +(db.accounts.map(a=>`<div class="row"><div class="grow"><b>${a.kind==='credit'?'💳':'🏦'} ${esc(a.name)}</b>${a.owner?` <small>· ${esc(a.owner)}</small>`:''}<br><small>${a.kind==='credit'?'Kredi kartı · Başlangıç borcu':'Banka/Nakit · Açılış bakiyesi'}: ${tlText(a.balance||0)}</small></div><button class="chip out" data-act="accDel" data-id="${esc(a.id)}">Sil</button></div>`).join('')||'<small>Henüz banka hesabı veya kredi kartı eklenmedi.</small>'));
  const extra=accSec+sec('devir','🔁','Devir',db.carry?ymText(db.carry)+' ayından beri':'Kapalı',`<select id="carry" aria-label="Devir başlangıcı">${o}</select><small>Başlangıç ayından itibaren her ayın kalanı (eksi de olabilir) sonraki aya eklenir. Özet'te görünür; kayıt oluşturmaz.</small>`)
   +sec('quick','⚡','Hızlı ekleme',db.quick.length+' kayıt',db.quick.map(q=>`<div class="row"><div class="grow">${esc(quickLabel(q))}<br><small>${esc(q.cat)}</small></div><button class="chip out" data-act="quickDel" data-v="${esc(q.id)}">Sil</button></div>`).join('')||'<small>Gider girerken “Hızlı eklemeye de kaydet” kutusunu işaretleyin.</small>');
  return ayarQ().replace('<details class="card sec" data-sec="yedek"',()=>extra+'<details class="card sec" data-sec="yedek"')};
@@ -768,7 +770,7 @@ function moreAct(a,b){const v=b.dataset.v,id=b.dataset.id;
  else if(a==='quickAdd'){const q=db.quick.concat(suggestions()).find(q=>q.id===v),t={id:uid(),type:q.type,cat:q.cat,amount:q.amount,note:q.note,date:today(),...(q.meal&&{meal:q.meal})};db.tx.push(t);save();lastQuick={...q,tx:t.id};render();if(per(t)!==t.date.slice(0,7))toast(ymText(per(t))+' bütçesine yazıldı');return true}
  else if(a==='quickUndo'){db.tx=db.tx.filter(t=>t.id!==lastQuick.tx);lastQuick=null;save();toast('Geri alındı')}
  else if(a==='quickDel'){if(!sure(b))return true;db.quick=db.quick.filter(q=>q.id!==v);save()}
- else if(a==='accAdd'){const name=($('#accName').value||'').trim(),kind=$('#accKind').value,bal=num($('#accBal').value||'');if(!name){toast('Hesap veya kart adı girin');return true}db.accounts.push({id:uid(),name,kind,balance:bal});save();toast('Eklendi')}
+ else if(a==='accAdd'){const name=($('#accName').value||'').trim(),owner=($('#accOwner').value||'').trim(),kind=$('#accKind').value,bal=num($('#accBal').value||'');if(!name){toast('Hesap veya kart adı girin');return true}db.accounts.push({id:uid(),name,kind,balance:bal,...(owner&&{owner})});save();toast('Eklendi')}
  else if(a==='accDel'){if(!sure(b))return true;db.accounts=db.accounts.filter(x=>x.id!==id);save();toast('Silindi')}
  else return false;render();scrollTo(0,0);return true}
 document.addEventListener('input',e=>{const k=e.target.dataset.sale;if(k&&sale&&e.target.type!=='checkbox')sale[k]=e.target.value});
@@ -844,6 +846,7 @@ function cardBox(name){const all=db.tx.filter(t=>isCard(t)&&cardOf(t)===name);if
  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">🍽️</span><span class="grow"><b>${name}</b><small>Yüklenen ${tlText(cents(m.filter(t=>t.type==='in'))/100)}<br>Harcanan ${tlText(cents(m.filter(t=>t.type==='out'))/100)}</small></span><span class="amt ${left<0?'out':''}">${tlText(left)}</span></summary><div class="form">${m.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}${left<0?`<small class="out">Harcama yüklemeden fazla. Kartta önceden bakiye varsa “${name}” geliri olarak bir kez ekleyin.</small>`:''}<small>Kalan tutar sonraki aya devreder.</small></div></details>`}
 // ---- Banka hesapları & Kredi kartları (ay bazında takip) ----
 const accById=id=>(db.accounts||[]).find(a=>a.id===id);
+const accLabel=a=>a.name+(a.owner?' · '+a.owner:'');
 function accStats(a,ym){
  const tx=db.tx.filter(t=>t.acc===a.id);
  if(a.kind==='bank'){
@@ -865,9 +868,9 @@ function accStats(a,ym){
 function accBox(a){
  const s=accStats(a,month),id='acc-'+a.id;
  if(a.kind==='bank'){
-  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">🏦</span><span class="grow"><b>${esc(a.name)}</b><small>Giren ${tlText(s.mIn)} · Çıkan ${tlText(s.mOut)}</small></span><span class="amt ${s.bal<0?'out':''}">${tlText(s.bal)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay hareket yok.</small>'}<small>Açılış bakiyesi: ${tlText(a.balance||0)}</small></div></details>`;
+  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">🏦</span><span class="grow"><b>${esc(accLabel(a))}</b><small>Giren ${tlText(s.mIn)} · Çıkan ${tlText(s.mOut)}</small></span><span class="amt ${s.bal<0?'out':''}">${tlText(s.bal)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay hareket yok.</small>'}<small>Açılış bakiyesi: ${tlText(a.balance||0)}</small></div></details>`;
  }
- return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">💳</span><span class="grow"><b>${esc(a.name)}</b><small>${ymText(month)} ekstresi${s.monthPay?' · Ödenen '+tlText(s.monthPay):''}</small></span><span class="amt ${s.netMonth>0?'out':''}">${tlText(s.netMonth)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}<small>Yalnızca bu aya düşen harcama ve taksitler gösterilir.</small></div></details>`;
+ return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">💳</span><span class="grow"><b>${esc(accLabel(a))}</b><small>${ymText(month)} ekstresi${s.monthPay?' · Ödenen '+tlText(s.monthPay):''}</small></span><span class="amt ${s.netMonth>0?'out':''}">${tlText(s.netMonth)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}<small>Yalnızca bu aya düşen harcama ve taksitler gösterilir.</small></div></details>`;
 }
 function accSummaryBar(){
  const accs=db.accounts||[];if(!accs.length)return '';
@@ -881,12 +884,12 @@ views.ekle=()=>{const h=ekleM(),d=draft;if(taksit&&!d.id)return h;
  if(d.type==='in'){
   const bankAccs=accs.filter(a=>a.kind==='bank');
   if(!bankAccs.length)return h;
-  return h.replace('<input id="note"',()=>`<label><small>Yatırıldığı hesap</small><select id="useAcc"><option value="">Genel (seçilmedi)</option>${bankAccs.map(a=>`<option value="${esc(a.id)}"${d.acc===a.id?' selected':''}>🏦 ${esc(a.name)}</option>`).join('')}</select></label><input id="note"`);
+  return h.replace('<input id="note"',()=>`<label><small>Yatırıldığı hesap</small><select id="useAcc"><option value="">Genel (seçilmedi)</option>${bankAccs.map(a=>`<option value="${esc(a.id)}"${d.acc===a.id?' selected':''}>🏦 ${esc(accLabel(a))}</option>`).join('')}</select></label><input id="note"`);
  }
  if(d.cat==='Yatırım')return h;
  const curVal=d.meal?'meal:'+d.meal:(d.acc?'acc:'+d.acc:'');
- const optBanks=accs.filter(a=>a.kind==='bank').map(a=>`<option value="acc:${esc(a.id)}"${curVal==='acc:'+a.id?' selected':''}>🏦 ${esc(a.name)}</option>`).join('');
- const optCreds=accs.filter(a=>a.kind==='credit').map(a=>`<option value="acc:${esc(a.id)}"${curVal==='acc:'+a.id?' selected':''}>💳 ${esc(a.name)} (Kredi kartı)</option>`).join('');
+ const optBanks=accs.filter(a=>a.kind==='bank').map(a=>`<option value="acc:${esc(a.id)}"${curVal==='acc:'+a.id?' selected':''}>🏦 ${esc(accLabel(a))}</option>`).join('');
+ const optCreds=accs.filter(a=>a.kind==='credit').map(a=>`<option value="acc:${esc(a.id)}"${curVal==='acc:'+a.id?' selected':''}>💳 ${esc(accLabel(a))} (Kredi kartı)</option>`).join('');
  const optMeals=CARDS.map(c=>`<option value="meal:${c}"${curVal==='meal:'+c?' selected':''}>🍽️ ${c} yemek kartı</option>`).join('');
  return h.replace('<input id="note"',()=>`<label><small>Ödeme şekli</small><select id="useMeal"><option value="">Nakit / banka (genel)</option>${optBanks}${optCreds}${optMeals}</select></label><input id="note"`)};
 document.addEventListener('change',e=>{
