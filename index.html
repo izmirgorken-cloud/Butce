@@ -557,7 +557,7 @@ const catRows=(type,title)=>`<div class="group"><div class="ghead"><b>${title}</
  :`<div class="row"><div class="grow">${esc(c)}</div>${(type==='out'?LOCKED.includes(c):c==='Yatırım satışı'||CARDS.includes(c))?'<small>Sabit</small>':`<button class="chip" data-act="renCat" data-t="${type}" data-k="${k}">Adını değiştir</button><button class="chip out" data-act="delCat" data-t="${type}" data-k="${k}">Sil</button>`}</div>`).join('')}</div>`;
 function catAct(a,b){const t=b.dataset.t,c=t&&db.cats[t][b.dataset.k];
  if(a==='renCat')catEdit={type:t,name:c};
- else if(a==='renCancel')catEdit=null;fixedEdit=null;
+ else if(a==='renCancel')catEdit=null;
  else if(a==='renSave'){const{type,name}=catEdit,n=$('#rename').value.trim(),low=x=>x.toLocaleLowerCase('tr');
   if(n!==name){if(!n||n==='__proto__'||db.cats[type].concat(type==='out'?LOCKED:[]).some(x=>x!==name&&low(x)===low(n))){toast('Bu ad kullanılamaz');return true}
    db.cats[type]=db.cats[type].map(x=>x===name?n:x);db.tx.forEach(x=>{if(x.type===type&&x.cat===name)x.cat=n});
@@ -974,7 +974,7 @@ function restore(text){let d;try{d=JSON.parse(text)}catch(e){}
  if(!valid(d)||!d.tx.every(t=>t&&typeof t.date==='string'&&typeof t.amount==='number'&&typeof t.cat==='string'))return toast('Geçerli bir yedek değil');
  d.fixed.forEach(f=>f.day=Number(f.day)||1);d.tx.forEach(t=>t.note=t.note||'');db=upgrade(d);locked=!canSave;if(canSave)$('#warn').hidden=true;save();draft=blank();render();toast(d.tx.length+' kayıt yüklendi')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data-act]');if(!b)return;
- if(b.dataset.tab){sale=null;lastQuick=null;hold=null;catEdit=null;invView=null;catView=null;taksit=false;tab=b.dataset.tab;draft=blank();car.form=null;render();scrollTo(0,0);return}
+ if(b.dataset.tab){sale=null;lastQuick=null;hold=null;catEdit=null;fixedEdit=null;invView=null;catView=null;taksit=false;tab=b.dataset.tab;draft=blank();car.form=null;render();scrollTo(0,0);return}
  const a=b.dataset.act,id=b.dataset.id;
  if(carAct(a,b)||planAct(a,b)||holdAct(a,b)||invAct(a,b)||catAct(a,b)||moreAct(a,b))return;
  if(a==='eye'){hideNums=!hideNums;try{localStorage.setItem('evButce.hide',hideNums?'1':'0')}catch(e){}document.body.classList.toggle('hidenums',hideNums);eyeIcon();render()}
