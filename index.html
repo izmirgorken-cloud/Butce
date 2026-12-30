@@ -858,11 +858,12 @@ const accLabel=a=>a.name+(a.owner?' · '+a.owner:'');
 function accStats(a,ym){
  const tx=db.tx.filter(t=>t.acc===a.id);
  if(a.kind==='bank'){
-  const till=tx.filter(t=>per(t)<=ym);
-  const inTill=cents(till.filter(t=>t.type==='in')),outTill=cents(till.filter(t=>t.type==='out'));
-  const bal=Math.round((a.balance||0)*100)+inTill-outTill;
+  const baseYm=a.fromYm||today().slice(0,7);
+  const initBal=(ym===baseYm)?(a.balance||0):0;
   const cur=tx.filter(t=>per(t)===ym);
-  return{bal:bal/100,mIn:cents(cur.filter(t=>t.type==='in'))/100,mOut:cents(cur.filter(t=>t.type==='out'))/100,cur:cur.sort((x,y)=>y.date.localeCompare(x.date))};
+  const mIn=cents(cur.filter(t=>t.type==='in'))/100,mOut=cents(cur.filter(t=>t.type==='out'))/100;
+  const bal=Math.round((initBal+mIn-mOut)*100)/100;
+  return{bal,initBal,mIn,mOut,cur:cur.sort((x,y)=>y.date.localeCompare(x.date))};
  }else{
   // Kredi kartı: başlangıç borcu yalnızca ilk/başlangıç ayında veya ödenene kadar devreder; sonraki aylarda sıfırlanır
   const baseYm=(a.fromYm)||today().slice(0,7);
@@ -881,7 +882,8 @@ function accStats(a,ym){
 function accBox(a){
  const s=accStats(a,month),id='acc-'+a.id;
  if(a.kind==='bank'){
-  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">🏦</span><span class="grow"><b>${esc(accLabel(a))}</b><small>Giren ${tlText(s.mIn)} · Çıkan ${tlText(s.mOut)}</small></span><span class="amt ${s.bal<0?'out':''}">${tlText(s.bal)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay hareket yok.</small>'}<small>Açılış bakiyesi: ${tlText(a.balance||0)}</small></div></details>`;
+  const balNote=a.balance?(s.initBal?`Açılış bakiyesi (bu ay): ${tlText(s.initBal)}`:`Açılış bakiyesi: ${tlText(a.balance)} (yalnızca başlangıç ayında dahil)`):'Açılış bakiyesi: ₺0,00';
+  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">🏦</span><span class="grow"><b>${esc(accLabel(a))}</b><small>Giren ${tlText(s.mIn)} · Çıkan ${tlText(s.mOut)}</small></span><span class="amt ${s.bal<0?'out':''}">${tlText(s.bal)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay hareket yok.</small>'}<small>${balNote}</small></div></details>`;
  }
  const debtNote=a.balance?` · Açılış ${tlText(a.balance)} (${a.carryDebt?'devirli':'yalnızca başlangıç ayı'})`:'';
  return `<details class="card sec" data-sec="${id}" style="margin-top:10px"${openSec.has(id)?' open':''}><summary><span class="ico" aria-hidden="true">💳</span><span class="grow"><b>${esc(accLabel(a))}</b><small>${ymText(month)} ekstresi${s.monthPay?' · Ödenen '+tlText(s.monthPay):''}${s.runningDebt!==undefined?' · Güncel borç '+tlText(s.runningDebt):''}</small></span><span class="amt ${s.netMonth>0?'out':''}">${tlText(s.netMonth)}</span></summary><div class="form">${s.cur.map(txRow).join('')||'<small>Bu ay kart hareketi yok.</small>'}<small>Yalnızca bu aya düşen harcama ve taksitler gösterilir${debtNote}.</small></div></details>`;
