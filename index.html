@@ -255,13 +255,19 @@ function alerts(){const out=[],now=new Date(today()+'T12:00');
   services(v.id).forEach(x=>{if(seen[x.type])return;seen[x.type]=1;due(who,x.type,x.nextDate);if(x.nextKm&&x.nextKm-km<=1000)out.push({late:x.nextKm<=km,text:`${who}: ${x.type} ${x.nextKm<=km?nf(km-x.nextKm)+' km geçti':nf(x.nextKm-km)+' km kaldı'}`})})});
  return out}
 const alertBox=()=>{const a=alerts();return a.length?`<h2>Araç hatırlatmaları</h2>`+list(a.map(x=>`<div class="row"><div class="${x.late?'out':''}">${esc(x.text)}</div></div>`)):''};
+const carPaySelect=()=>{const accs=db.accounts||[];const cur=car.d.meal?'meal:'+car.d.meal:(car.d.acc?'acc:'+car.d.acc:'');
+ const banks=accs.filter(a=>a.kind==='bank').map(a=>`<option value="acc:${esc(a.id)}"${cur==='acc:'+a.id?' selected':''}>🏦 ${esc(a.name)}</option>`).join('');
+ const creds=accs.filter(a=>a.kind==='credit').map(a=>`<option value="acc:${esc(a.id)}"${cur==='acc:'+a.id?' selected':''}>💳 ${esc(a.name)} (Kredi kartı)</option>`).join('');
+ const meals=CARDS.map(c=>`<option value="meal:${c}"${cur==='meal:'+c?' selected':''}>🍽️ ${c} yemek kartı</option>`).join('');
+ return `<label><small>Ödeme hesabı / kartı</small><select data-car="pay"><option value="">Genel (seçilmedi)</option>${banks}${creds}${meals}</select></label>`};
+const applyCarPay=t=>{if(car.d.meal){t.meal=car.d.meal;delete t.acc}else{delete t.meal;if(car.d.acc)t.acc=car.d.acc;else delete t.acc}};
 const fld=(k,label,type='text',mode='')=>`<label><small>${label}</small><input data-car="${k}" type="${type}"${mode?` inputmode="${mode}"`:''} value="${esc(car.d[k]??'')}"></label>`;
 const chk=(k,label)=>`<label class="chk"><input type="checkbox" data-car="${k}"${car.d[k]?' checked':''}> ${label}</label>`;
 const actions=()=>`<button class="pri" data-act="carSave">${car.d.id?'Güncelle':'Kaydet'}</button>${car.d.id?'<button data-act="carDel" class="out">Sil</button>':''}<button data-act="carCancel">Vazgeç</button>`;
 const forms={
 vehicle:()=>`<h2>Araç bilgileri</h2><div class="form">${fld('name','Marka / model')}${fld('plate','Plaka')}<div class="two">${fld('year','Model yılı','text','numeric')}${fld('km','Güncel km','text','numeric')}</div>${fld('inspect','Muayene bitiş','date')}${fld('insure','Trafik sigortası bitiş','date')}${fld('kasko','Kasko bitiş','date')}${actions()}</div>`,
-fuel:()=>`<h2>Benzin alımı</h2><div class="form">${fld('date','Tarih','date')}${fld('km','Kilometre','text','numeric')}<div class="two">${fld('liters','Litre','text','decimal')}${fld('amount','Toplam tutar (₺)','text','decimal')}</div>${chk('full','Depo tam dolduruldu')}${fld('note','Not (istasyon vb.)')}<small>Tutar, ev bütçesinde “Benzin” giderine yazılır.</small>${actions()}</div>`,
-service:()=>`<h2>Bakım / onarım</h2><div class="form"><label><small>İşlem</small><select data-car="type">${opts(['Periyodik bakım','Yağ değişimi','Lastik','Fren','Akü','Onarım','Diğer'],car.d.type)}</select></label>${fld('date','Tarih','date')}<div class="two">${fld('km','Kilometre','text','numeric')}${fld('cost','Tutar (₺)','text','decimal')}</div>${chk('budget','Ev bütçesine gider olarak yaz')}<div class="two">${fld('nextKm','Sonraki km','text','numeric')}${fld('nextDate','Sonraki tarih','date')}</div>${fld('note','Not')}${actions()}</div>`};
+fuel:()=>`<h2>Benzin alımı</h2><div class="form">${fld('date','Tarih','date')}${fld('km','Kilometre','text','numeric')}<div class="two">${fld('liters','Litre','text','decimal')}${fld('amount','Toplam tutar (₺)','text','decimal')}</div>${chk('full','Depo tam dolduruldu')}${carPaySelect()}${fld('note','Not (istasyon vb.)')}<small>Tutar, ev bütçesinde “Benzin” giderine yazılır.</small>${actions()}</div>`,
+service:()=>`<h2>Bakım / onarım</h2><div class="form"><label><small>İşlem</small><select data-car="type">${opts(['Periyodik bakım','Yağ değişimi','Lastik','Fren','Akü','Onarım','Diğer'],car.d.type)}</select></label>${fld('date','Tarih','date')}<div class="two">${fld('km','Kilometre','text','numeric')}${fld('cost','Tutar (₺)','text','decimal')}</div>${chk('budget','Ev bütçesine gider olarak yaz')}${carPaySelect()}<div class="two">${fld('nextKm','Sonraki km','text','numeric')}${fld('nextDate','Sonraki tarih','date')}</div>${fld('note','Not')}${actions()}</div>`};
 // Ekle'den girilen araç giderleri ilk aracın altında görünür
 const loose=(v,cat)=>v.id!==(db.vehicles[0]||{}).id?[]:db.tx.filter(t=>t.type==='out'&&t.cat===cat&&(cat==='Benzin'?!t.fuel:cat==='HGS'?!(t.hgs&&db.vehicles.some(x=>x.id===t.hgs.car)):!t.service));
 const looseRow=t=>`<div class="row" data-act="edit" data-id="${esc(t.id)}" role="button"><div>${esc(t.date.split('-').reverse().join('.'))}<br><small>Ekle’den girildi${t.note?' · '+esc(t.note):''}</small></div><div>${tl(t.amount)}</div></div>`;
@@ -280,23 +286,23 @@ views.arac=()=>{if(car.form)return forms[car.form]();const v=curCar();
  +`<div class="two" style="margin-top:12px"><button data-act="editVehicle">Aracı düzenle</button><button data-act="newVehicle">Yeni araç</button></div>`};
 function openCar(form,d){car.form=form;car.d=d;tab='arac';render();scrollTo(0,0)}
 const str=n=>n?String(n).replace('.',','):'';
-const editFuel=t=>{car.id=t.fuel.car;openCar('fuel',{id:t.id,date:t.date,km:str(t.fuel.km),liters:str(t.fuel.liters),amount:str(t.amount),full:t.fuel.full,note:t.note})};
-const editService=x=>{car.id=x.car;openCar('service',{...x,km:str(x.km),cost:str(x.cost),nextKm:str(x.nextKm)})};
-const editHgs=t=>{car.id=t.hgs.car;openCar('hgs',{id:t.id,date:t.date,amount:str(t.amount),note:t.note})};
-forms.hgs=()=>`<h2>HGS yükleme</h2><div class="form">${fld('date','Tarih','date')}${fld('amount','Yüklenen tutar (₺)','text','decimal')}${fld('note','Not')}<small>Tutar, ev bütçesinde “HGS” giderine yazılır.</small>${actions()}</div>`;
+const editFuel=t=>{car.id=t.fuel.car;openCar('fuel',{id:t.id,date:t.date,km:str(t.fuel.km),liters:str(t.fuel.liters),amount:str(t.amount),full:t.fuel.full,note:t.note,acc:t.acc||'',meal:t.meal||''})};
+const editService=x=>{const tx=db.tx.find(t=>t.service===x.id);car.id=x.car;openCar('service',{...x,km:str(x.km),cost:str(x.cost),nextKm:str(x.nextKm),acc:(tx&&tx.acc)||x.acc||'',meal:(tx&&tx.meal)||x.meal||''})};
+const editHgs=t=>{car.id=t.hgs.car;openCar('hgs',{id:t.id,date:t.date,amount:str(t.amount),note:t.note,acc:t.acc||'',meal:t.meal||''})};
+forms.hgs=()=>`<h2>HGS yükleme</h2><div class="form">${fld('date','Tarih','date')}${fld('amount','Yüklenen tutar (₺)','text','decimal')}${carPaySelect()}${fld('note','Not')}<small>Tutar, ev bütçesinde “HGS” giderine yazılır.</small>${actions()}</div>`;
 function hgsSave(d,v){const amount=num(d.amount||'');if(!d.date||!amount)return toast('Tarih ve tutar girin');
  if(!db.cats.out.includes('HGS'))db.cats.out.push('HGS');
- const i=db.tx.findIndex(a=>a.id===d.id),t={...(i<0?{}:db.tx[i]),id:d.id||uid(),type:'out',cat:'HGS',date:d.date,amount,note:(d.note||'').trim(),hgs:{car:v.id}};
+ const i=db.tx.findIndex(a=>a.id===d.id),t={...(i<0?{}:db.tx[i]),id:d.id||uid(),type:'out',cat:'HGS',date:d.date,amount,note:(d.note||'').trim(),hgs:{car:v.id}};applyCarPay(t);
  if(i<0)db.tx.push(t);else db.tx[i]=t;month=per(t);save();car.form=null;render();scrollTo(0,0);toast('Kaydedildi')}
 function carSave(){const d=car.d,v=curCar(),id=d.id||uid();
  if(car.form==='hgs')return hgsSave(d,v);
  if(car.form==='vehicle'){if(!String(d.name||'').trim()&&!String(d.plate||'').trim())return toast('Model ya da plaka girin');
   const x={...d,id,name:(d.name||'').trim(),plate:(d.plate||'').trim().toLocaleUpperCase('tr'),km:int(d.km||'')},i=db.vehicles.findIndex(a=>a.id===id);if(i<0)db.vehicles.push(x);else db.vehicles[i]=x;car.id=id}
  else if(car.form==='fuel'){const km=int(d.km),liters=dec(d.liters),amount=num(d.amount);if(!d.date||!km||!liters||!amount)return toast('Tarih, km, litre ve tutar girin');
-  const t={id,type:'out',cat:'Benzin',date:d.date,amount,note:(d.note||'').trim(),fuel:{car:v.id,km,liters,full:!!d.full}},i=db.tx.findIndex(a=>a.id===id);if(i<0)db.tx.push(t);else{t.noCut=db.tx[i].noCut;db.tx[i]=t}month=per(t)}
+  const t={id,type:'out',cat:'Benzin',date:d.date,amount,note:(d.note||'').trim(),fuel:{car:v.id,km,liters,full:!!d.full}};applyCarPay(t);const i=db.tx.findIndex(a=>a.id===id);if(i<0)db.tx.push(t);else{t.noCut=db.tx[i].noCut;db.tx[i]=t}month=per(t)}
  else{if(!d.date)return toast('Tarih seçin');const cost=num(d.cost||'');
-  const x={id,car:v.id,type:d.type,date:d.date,km:int(d.km||''),cost,budget:!!d.budget,nextKm:int(d.nextKm||''),nextDate:d.nextDate||'',note:(d.note||'').trim()},i=db.service.findIndex(a=>a.id===id);if(i<0)db.service.push(x);else db.service[i]=x;
-  db.tx=db.tx.filter(t=>t.service!==id);if(x.budget&&cost){db.tx.push({id:'s'+id,service:id,type:'out',cat:'Araç bakım',date:x.date,amount:cost,note:x.type});month=per(db.tx[db.tx.length-1])}}
+  const x={id,car:v.id,type:d.type,date:d.date,km:int(d.km||''),cost,budget:!!d.budget,nextKm:int(d.nextKm||''),nextDate:d.nextDate||'',note:(d.note||'').trim(),...(d.acc&&{acc:d.acc}),...(d.meal&&{meal:d.meal})},i=db.service.findIndex(a=>a.id===id);if(i<0)db.service.push(x);else db.service[i]=x;
+  db.tx=db.tx.filter(t=>t.service!==id);if(x.budget&&cost){const st={id:'s'+id,service:id,type:'out',cat:'Araç bakım',date:x.date,amount:cost,note:x.type};applyCarPay(st);db.tx.push(st);month=per(db.tx[db.tx.length-1])}}
  save();car.form=null;render();scrollTo(0,0);toast('Kaydedildi')}
 function carDel(){const id=car.d.id;
  if(car.form==='fuel'||car.form==='hgs')db.tx=db.tx.filter(t=>t.id!==id);
@@ -318,7 +324,7 @@ function carAct(a,b){const id=b.dataset.id,v=curCar();
  else if(a==='carDel'){if(sure(b))carDel()}
  else if(a==='carCancel'){car.form=null;render()}
  else return false;return true}
-function carInput(e){const t=e.target;if(t.dataset.car)car.d[t.dataset.car]=t.type==='checkbox'?t.checked:t.value}
+function carInput(e){const t=e.target;if(t.dataset.car==='pay'){const v=t.value;if(v.startsWith('meal:')){car.d.meal=v.slice(5);delete car.d.acc}else if(v.startsWith('acc:')){car.d.acc=v.slice(4);delete car.d.meal}else{delete car.d.meal;delete car.d.acc}}else if(t.dataset.car)car.d[t.dataset.car]=t.type==='checkbox'?t.checked:t.value}
 document.addEventListener('input',carInput);
 document.addEventListener('change',e=>{carInput(e);if(e.target.id==='carSel'){car.id=e.target.value;render()}});
 // ---- Analiz ----
