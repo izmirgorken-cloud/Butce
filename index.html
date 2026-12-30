@@ -382,13 +382,13 @@ function catDetail(){const{type,name,yil}=catView,y=month.slice(0,4);
  return `<button data-act="catBack">‹ ${tab==='ozet'?'Özete':'Analize'} dön</button><div class="card hero" style="margin-top:10px"><small>${esc(name)} · ${type==='in'?'Gelir':'Gider'} · ${yil?y+' · ':''}${a.length} kayıt</small><div class="big">${tl(sum(a,type))}</div></div><h2>Kayıtlar (düzenlemek için dokunun)</h2>`+list(a.map(txRow),'Kayıt yok.')}
 const summary=views.ozet;
 views.ozet=()=>catView?catDetail():summary();
-function blankPlan(){return{name:'',amount:'',kind:'ay',count:'',start:today().slice(0,7),cat:'Taksit',acc:''}}
+function blankPlan(){return{id:null,name:'',amount:'',kind:'ay',count:'',start:today().slice(0,7),cat:'Taksit',acc:''}}
 const addMonths=(ym,n)=>{const[y,m]=ym.split('-').map(Number),d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const ymText=ym=>AYLAR[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
 const endText=()=>{const n=Number(pf.count);return Number.isInteger(n)&&n>=1&&n<=120?'Bitiş: '+ymText(addMonths(pf.start,n-1)):'Bitiş ayı taksit sayısına göre hesaplanır.'};
 function plans(){const o={};db.tx.forEach(t=>{if(t.plan)(o[t.plan.id]||(o[t.plan.id]=[])).push(t)});
  return Object.entries(o).map(([id,a])=>{a.sort((x,y)=>x.date.localeCompare(y.date));const now=today().slice(0,7);
-  return{id,name:a[0].plan.name,first:a[0].date.slice(0,7),last:a[a.length-1].date.slice(0,7),count:a.length,left:a.filter(t=>t.date.slice(0,7)>=now).length,rest:sum(a.filter(t=>t.date.slice(0,7)>=now),'out')}}).sort((x,y)=>x.last.localeCompare(y.last))}
+  return{id,name:a[0].plan.name,cat:a[0].cat,acc:a[0].acc||'',first:a[0].date.slice(0,7),last:a[a.length-1].date.slice(0,7),count:a.length,left:a.filter(t=>t.date.slice(0,7)>=now).length,rest:sum(a.filter(t=>t.date.slice(0,7)>=now),'out')}}).sort((x,y)=>x.last.localeCompare(y.last))}
 function planForm(){const cats=db.cats.out.includes('Taksit')?db.cats.out:[...db.cats.out,'Taksit'],y0=+today().slice(0,4);
  let starts='';for(let k=-36;k<=36;k++){const v=addMonths(today().slice(0,7),k);starts+=`<option value="${v}"${v===pf.start?' selected':''}>${ymText(v)}</option>`}
  return `<input data-plan="name" placeholder="Taksit adı (ör. Buzdolabı)" value="${esc(pf.name)}">
@@ -397,8 +397,8 @@ function planForm(){const cats=db.cats.out.includes('Taksit')?db.cats.out:[...db
  <label><small>İlk taksit ayı</small><select data-plan="start">${starts}</select></label><small id="planEnd">${endText()}</small>
  <label><small>Kategori</small><select data-plan="cat">${opts(cats,pf.cat)}</select></label>
  ${db.accounts.length?`<label><small>Ödeme hesabı / kredi kartı</small><select data-plan="acc"><option value="">Seçilmedi (genel)</option>${db.accounts.map(a=>`<option value="${esc(a.id)}"${pf.acc===a.id?' selected':''}>${a.kind==='credit'?'💳 ':'🏦 '}${esc(accLabel(a))}</option>`).join('')}</select></label>`:""}
- <button class="pri" data-act="planSave">Taksitleri ekle</button>
- <h2>Kayıtlı taksitler</h2>`+list(plans().map(x=>`<div class="row"><div>${esc(x.name)}<br><small>${ymText(x.first)} – ${ymText(x.last)} · ${x.count} kayıt<br>${x.left?'Bu ay dahil '+x.left+' taksit, '+tl(x.rest):'Tamamlandı'}</small></div><div>${x.last>today().slice(0,7)?`<button class="chip" data-act="planRest" data-id="${esc(x.id)}">Kalanları sil</button><br>`:''}<button class="chip out" data-act="planDel" data-id="${esc(x.id)}">Tümünü sil</button></div></div>`),'Henüz taksit planı yok.')}
+ <button class="pri" data-act="planSave">${pf.id?'Taksit planını güncelle':'Taksitleri ekle'}</button>${pf.id?'<button data-act="planCancel">Vazgeç</button>':''}
+ <h2>Kayıtlı taksitler</h2>`+list(plans().map(x=>`<div class="row"><div>${esc(x.name)}<br><small>${ymText(x.first)} – ${ymText(x.last)} · ${x.count} kayıt<br>${x.left?'Bu ay dahil '+x.left+' taksit, '+tl(x.rest):'Tamamlandı'}</small></div><div style="display:grid;gap:4px"><button class="chip" data-act="planEdit" data-id="${esc(x.id)}">Düzenle</button>${x.last>today().slice(0,7)?`<button class="chip" data-act="planRest" data-id="${esc(x.id)}">Kalanları sil</button>`:''}<button class="chip out" data-act="planDel" data-id="${esc(x.id)}">Tümünü sil</button></div></div>`),'Henüz taksit planı yok.')}
 const addForm=views.ekle;
 views.ekle=()=>{if(draft.id)return addForm();
  const tabs=`<div class="two" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:10px"><button data-act="type" data-v="out" class="${!taksit&&draft.type==='out'?'on':''}">Gider</button><button data-act="type" data-v="in" class="${!taksit&&draft.type==='in'?'on':''}">Gelir</button><button data-act="planMode" class="${taksit?'on':''}">Taksit</button></div>`;
@@ -407,13 +407,14 @@ views.ekle=()=>{if(draft.id)return addForm();
 function planSave(){const name=pf.name.trim(),n=Number(pf.count),val=num(pf.amount);
  if(!name||!val||!(Number.isInteger(n)&&n>=1&&n<=120))return toast('Ad, tutar ve 1-120 arası taksit sayısı girin');
  const total=Math.round(val*100),each=pf.kind==='top'?Math.floor(total/n):total;if(!each)return toast('Tutar çok küçük');
- const id=uid(),low=name.toLocaleLowerCase('tr');let linked=0;
+ const id=pf.id||uid(),low=name.toLocaleLowerCase('tr');let linked=0;
  if(!db.cats.out.includes(pf.cat))db.cats.out.push(pf.cat);
+ if(pf.id)db.tx=db.tx.filter(t=>!t.plan||t.plan.id!==pf.id);
  for(let k=0;k<n;k++){const ym=addMonths(pf.start,k),amount=(pf.kind==='top'&&k===n-1?total-each*(n-1):each)/100,plan={id,name,n:k+1,of:n},note=`${name} (${k+1}/${n})`;
   // Aynı ay, kategori, tutar ve adla kayıt varsa ikinci kez eklemez
-  const old=db.tx.find(t=>!t.plan&&t.type==='out'&&t.cat===pf.cat&&t.amount===amount&&t.date.startsWith(ym)&&(t.note||'').toLocaleLowerCase('tr').includes(low));
+  const old=!pf.id&&db.tx.find(t=>!t.plan&&t.type==='out'&&t.cat===pf.cat&&t.amount===amount&&t.date.startsWith(ym)&&(t.note||'').toLocaleLowerCase('tr').includes(low));
   if(old){old.plan=plan;old.note=note;linked++}else db.tx.push({id:id+'-'+k,type:'out',amount,cat:pf.cat,date:ym+'-01',note,plan,...(pf.acc&&{acc:pf.acc})})}
- save();pf=blankPlan();render();toast(n+' taksit işlendi'+(linked?' ('+linked+' mevcut kayıt bağlandı)':''))}
+ save();const wasEdit=!!pf.id;pf=blankPlan();render();toast(wasEdit?'Taksit planı güncellendi':n+' taksit işlendi'+(linked?' ('+linked+' mevcut kayıt bağlandı)':''))}
 function planAct(a,b){
  if(a==='catOpen'){catView={type:b.dataset.t||'out',name:b.dataset.v,yil:tab==='analiz'&&period==='yil'};render();scrollTo(0,0)}
  else if(a==='catBack'){catView=null;render()}
@@ -424,6 +425,8 @@ function planAct(a,b){
  else if(a==='invBack'){invView=null;render()}
  else if(a==='planMode'){taksit=true;render()}
  else if(a==='planSave')planSave();
+ else if(a==='planEdit'){const arr=db.tx.filter(t=>t.plan&&t.plan.id===b.dataset.id).sort((x,y)=>x.date.localeCompare(y.date));if(!arr.length)return true;pf={id:b.dataset.id,name:arr[0].plan.name,amount:commas(arr[0].amount),kind:'ay',count:String(arr.length),start:arr[0].date.slice(0,7),cat:arr[0].cat,acc:arr[0].acc||''};render();scrollTo(0,0)}
+ else if(a==='planCancel'){pf=blankPlan();render()}
  else if(a==='planDel'){if(sure(b)){db.tx=db.tx.filter(t=>!t.plan||t.plan.id!==b.dataset.id);save();render();toast('Taksit planı silindi')}}
  else return false;return true}
 function planInput(e){const k=e.target.dataset.plan;if(!k)return;pf[k]=e.target.value;const x=$('#planEnd');if(x)x.textContent=endText()}
